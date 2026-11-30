@@ -39,7 +39,7 @@ are checked so the list stays a record of the whole pass rather than only what i
 - [x] **H-1** Tab cells painted without the gutter offset, erasing the line number and shifting the selection highlight
 - [x] **H-2** Mouse captured by default while every event is discarded; message row also wiped by pointer movement
 - [x] **L-4** `src/Nib/UI` renamed to `src/Nib/Ui` to match the namespace and the docs
-- [x] **M-2** Pin `xunit`/`xunit.runner.visualstudio`/`Microsoft.NET.Test.Sdk` off `2.*`/`3.*`/`17.*` and commit lock files — the release gate runs on packages that can drift
+- [x] **M-2** Pin `xunit`/`xunit.runner.visualstudio`/`Microsoft.NET.Test.Sdk` off `2.*`/`3.*`/`17.*` — the release gate runs on packages that can drift. Pinned exactly; lock files tried and dropped (see 2026-11-29)
 - [x] **M-3** A `windows-latest` build+test workflow, so 352 tests and `ScriptEncodingTests` run at push rather than only at release
 - [ ] **H-3** Save silently clobbers a file changed on disk since load — stash the mtime and route a mismatch through the existing `Confirm`. The one real data-loss path
 - [ ] **M-5 / L-1** Bad `--tab-width`/`--theme` values, unknown flags and extra positional args are all silently ignored; route them through the message-row channel `config.toml` problems already use
@@ -79,9 +79,14 @@ carried over from August are tracked above, not repeated here:
   `EditorView.CursorVisible`, which is false while a wheel scroll has the caret out of the window. Four tests.
   Not yet checked on hardware.
 - `--help` mouse line corrected; four mangled em dashes fixed; `scripts/old/` removed.
-- Test packages pinned (`17.14.2`, `2.9.3`, `3.1.5`); `packages.lock.json` committed for both projects. A
-  self-contained release publish leaves the lock file unchanged. CI (`.github/workflows/ci.yml`) restores in
-  `--locked-mode` and runs the suite on `windows-latest`. 413 tests.
+- Test packages pinned exactly (`17.14.2`, `2.9.3`, `3.1.5`). CI (`.github/workflows/ci.yml`) runs the suite
+  on `windows-latest`. 413 tests.
+- **No lock files, on purpose.** `PublishSingleFile` makes the SDK add an implicit
+  `Microsoft.NET.ILLink.Tasks` reference whose version is the SDK's own runtime patch (10.0.8 here, 10.0.15
+  on the runner), so a committed `packages.lock.json` fails `--locked-mode` on any machine with a different
+  SDK patch and gets rewritten on every SDK update. With every explicit version pinned, NuGet's
+  lowest-applicable resolution already gives the same graph on every clone; the lock files added nothing
+  but that churn.
 
 ### 2026-09-19 (phase 6d: mouse)
 
