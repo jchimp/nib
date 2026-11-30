@@ -6,7 +6,9 @@ fixed a real rendering bug (tabs painted over the line-number gutter). 6d (mouse
 and flipped `mouse` back on by default. A second review pass over 0.8.0 (2026-11-28) found the installer
 deleting folders it did not own; that, the frame-flicker fix, CI and pinned packages landed 2026-11-29.
 The save-over-a-changed-file check landed the same day. 2026-11-29 also: rescue `.save` on a dying console,
-fsync before replace, the Up/Down column fix. 431 tests green. Next is the `Program.cs` split, then CLI errors.
+fsync before replace, the Up/Down column fix, the `Program.cs` split with `ReplaceWalk` under test, and CLI
+errors that exit 2. 454 tests green. All review findings are closed or deferred; what is left is the hardware
+passes below.
 
 
 ## Open Todos
@@ -47,7 +49,16 @@ are checked so the list stays a record of the whole pass rather than only what i
 - [x] **M-6** `FileIo.Save` does not flush to disk before `File.Replace`, so the "never a truncated config" comment overstates the guarantee
 - [x] **M-4** `ReadBatch` returns 0 both for "nothing decoded" and for a failed `ReadConsoleInputW`, so a dead console handle busy-spins the loop instead of blocking
 - [x] **M-7** Extract `Editor` from the 863-line `Program.cs` and get `DoReplace`'s walk under test (2026-11-29)
-- [ ] **M-1** The unbudgeted `Walk(windowEnd, null)`: a far jump tokenizes every line between the frontier and the window in one frame. Measured 2026-11-29 (below): ~60 ms at 6k lines, ~300 ms at 18-20k. Fix or close is an open decision
+- [ ] **M-1 (deferred 2026-11-29, Jeremy's call: leave it for now)** The unbudgeted `Walk(windowEnd, null)` in
+      `TextMateHighlighter.TokenizeWindow`: the first far jump into a region (Ctrl+End, `^G 20000`) tokenizes
+      every line between the frontier and the window before the frame shows. ~15 ms per 1,000 lines:
+      ~60 ms at 6k, ~300 ms at 18-20k (table in the 2026-11-29 log). Invisible on normal config files.
+      If it is ever worth cleaning up: a budget on that walk alone is *not* the fix, because the loop only
+      draws when input arrives and the window would stay uncoloured until the next key. It needs
+      `InputReader` to wait with a timeout (`WaitForSingleObject` on the input handle) while the
+      highlighter has work left, so idle frames keep colouring; then budget the window walk and let the
+      first frame paint partly plain. `HighlightBudgetTests.Jumping_to_the_end_of_a_20k_line_file_completes`
+      is the measurement to rerun before and after
 - [x] **L-2** `Cursor.Up()` at row 0 and `Down()` at the last row reset the desired column the class exists to preserve
 - [x] **L-3** A line clipped at the right edge loses its trailing selection cell. *Not a bug* (2026-11-29): the
       skipped cell would land at `sx >= width`, the same test that stops it being drawn, so it is never visible
