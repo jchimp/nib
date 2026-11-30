@@ -237,7 +237,7 @@ public sealed class EditorCommands
 
     /// <summary>
     /// Double-click: select the word under <paramref name="at"/>, by the same
-    /// whitespace-delimited rule <see cref="Cursor.WordLeft"/> uses for ^arrow â€” a
+    /// whitespace-delimited rule <see cref="Cursor.WordLeft"/> uses for ^arrow — a
     /// double-click and ^Shift+Right should agree about what a word is. On
     /// whitespace or past the end of the line there is no word; the caret just
     /// lands there with the selection cleared.

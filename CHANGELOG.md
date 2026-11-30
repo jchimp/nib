@@ -14,6 +14,8 @@ release, and its text becomes the GitHub release notes.
   The installer now records what it copied in `.nib-install`, and both scripts
   remove only those files. A folder that holds other files and no record is
   refused, and nothing in it is touched.
+- `nib --help` said the mouse is off by default. It is on, and the help now
+  says so.
 
 ## 0.8.0 (2026-11-22)
 

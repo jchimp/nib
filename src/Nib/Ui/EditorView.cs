@@ -435,7 +435,7 @@ public sealed class EditorView
 
     /// <summary>
     /// The buffer position a click on screen cell (<paramref name="x"/>, <paramref name="y"/>)
-    /// means â€” the inverse of <see cref="PlaceCursor"/>. Null when the row is not a
+    /// means — the inverse of <see cref="PlaceCursor"/>. Null when the row is not a
     /// text row (title, message, help). Within a text row nothing fails: the gutter
     /// maps to column 0, past end of line to the line's end, and below the last
     /// line to the last line, which is where nano puts a click there too.

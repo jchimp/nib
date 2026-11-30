@@ -181,8 +181,8 @@ internal static class Program
         Console.WriteLine("  --tab-width <n>");
         Console.WriteLine($"                 tab stop every n columns, {Config.MinTabWidth}-{Config.MaxTabWidth} (default {TabStops.DefaultTabWidth})");
         Console.WriteLine("  --mouse, --no-mouse");
-        Console.WriteLine("                 capture the mouse (default off, so the terminal keeps");
-        Console.WriteLine("                 its own drag-select and copy)");
+        Console.WriteLine("                 capture the mouse (default on; --no-mouse gives the");
+        Console.WriteLine("                 terminal its own drag-select and copy)");
         Console.WriteLine("  --no-config    ignore config.toml");
         Console.WriteLine("  --probe        run the phase-1 terminal probe");
         Console.WriteLine("  --soak [dir] [passes]");
@@ -280,7 +280,7 @@ internal sealed class Editor
     private readonly MouseHandler _mouse;
     // Whether Draw() scrolls the view to the caret. Normally yes, and every
     // keystroke or click sets it back; only a wheel scroll clears it, because that
-    // is the one gesture that legitimately parts the view from the caret â€” the user
+    // is the one gesture that legitimately parts the view from the caret — the user
     // is looking, not moving.
     private bool _followCaret = true;
 
