@@ -5,7 +5,8 @@ Phase 6 (polish). 6a/6b/6c all landed 2026-08-23; a senior review pass over 0.6.
 fixed a real rendering bug (tabs painted over the line-number gutter). 6d (mouse) landed 2026-09-19, verified on hardware,
 and flipped `mouse` back on by default. A second review pass over 0.8.0 (2026-11-28) found the installer
 deleting folders it did not own; that, the frame-flicker fix, CI and pinned packages landed 2026-11-29.
-The save-over-a-changed-file check landed the same day. 420 tests green. Next are the 6b/6c hardware passes.
+The save-over-a-changed-file check landed the same day. 2026-11-29 also: rescue `.save` on a dying console,
+fsync before replace, the Up/Down column fix. 431 tests green. Next is the `Program.cs` split, then CLI errors.
 
 
 ## Open Todos
@@ -31,7 +32,7 @@ The save-over-a-changed-file check landed the same day. 420 tests green. Next ar
       `--probe` to log button-carrying moves and capture the real event sequence
 - [ ] Phase 6b hardware pass, on the back of 6a:
  a config with all six keys non-default takes effect; `--theme` overrides it and `--no-config` ignores it; `mouse = false` gives the terminal its drag-select back and `mouse = true` takes it away; a corrupt line reports in red on the message row and the editor still opens
-- [ ] Decide whether to keep the committed 660 KB `tests/fixtures/sample-10k.txt` or gitignore + generate
+- [x] Keep the committed `tests/fixtures/sample-10k.txt` (decided 2026-11-29: it never changes, a generator would be more code)
 - [ ] Consider re-running `nib --soak` on any TextMateSharp or .NET upgrade — it is the only thing standing between us and the Onigwrap heap report
 
 From the 2026-08-23 review (`docs/private/review/2026-08-23/01-findings.md`, local only), in the order it recommends. Done ones
@@ -43,11 +44,12 @@ are checked so the list stays a record of the whole pass rather than only what i
 - [x] **M-3** A `windows-latest` build+test workflow, so 352 tests and `ScriptEncodingTests` run at push rather than only at release
 - [x] **H-3** Save silently clobbers a file changed on disk since load — stash the mtime and route a mismatch through the existing `Confirm`. The one real data-loss path
 - [ ] **M-5 / L-1** Bad `--tab-width`/`--theme` values, unknown flags and extra positional args are all silently ignored; route them through the message-row channel `config.toml` problems already use
-- [ ] **M-6** `FileIo.Save` does not flush to disk before `File.Replace`, so the "never a truncated config" comment overstates the guarantee
-- [ ] **M-4** `ReadBatch` returns 0 both for "nothing decoded" and for a failed `ReadConsoleInputW`, so a dead console handle busy-spins the loop instead of blocking
+- [x] **M-6** `FileIo.Save` does not flush to disk before `File.Replace`, so the "never a truncated config" comment overstates the guarantee
+- [x] **M-4** `ReadBatch` returns 0 both for "nothing decoded" and for a failed `ReadConsoleInputW`, so a dead console handle busy-spins the loop instead of blocking
 - [ ] **M-7 / M-1** Extract `Editor` from the 863-line `Program.cs` and get `DoReplace`'s walk under test; revisit the unbudgeted `Walk(windowEnd, null)` at the same time, since both are the loop's frame budget
-- [ ] **L-2** `Cursor.Up()` at row 0 and `Down()` at the last row reset the desired column the class exists to preserve
-- [ ] **L-3** A line clipped at the right edge loses its trailing selection cell
+- [x] **L-2** `Cursor.Up()` at row 0 and `Down()` at the last row reset the desired column the class exists to preserve
+- [x] **L-3** A line clipped at the right edge loses its trailing selection cell. *Not a bug* (2026-11-29): the
+      skipped cell would land at `sx >= width`, the same test that stops it being drawn, so it is never visible
 
 From the 2026-11-28 review (`docs/private/review/2026-11-28-2255/01-findings.md`, local only). The items it
 carried over from August are tracked above, not repeated here:
@@ -59,10 +61,24 @@ carried over from August are tracked above, not repeated here:
 - [x] **L-2** Four comments with double-encoded em dashes
 - [x] **L-6** This file pointed at the old `.review/` path and said the config had four keys
 - [x] `scripts/old/` removed; the pre-0.8 release script is at `git show e42123c:scripts/old/release.ps1`
-- [ ] **L-5** `release.settings.psd1` names the NAS `\\CONAS01` in a public repo; move it to an untracked
-      file if that host is a work machine
+- [x] **L-5** `release.settings.psd1` names the NAS `\\CONAS01` in a public repo. Closed 2026-11-29: it is a
+      home NAS
 
 ## Progress Log
+
+### 2026-11-29 (rescue save, fsync, cursor column)
+
+- **Dying console.** `ReadBatch` returned 0 on a failed read, the same as "nothing decoded", so all five input
+  loops spun. It now throws `ConsoleLostException`; the per-keystroke catch excludes it so it unwinds every
+  loop, and `Main` writes a rescue copy and exits 1. Closing the window is the more common way to lose the
+  console and arrives as `CTRL_CLOSE_EVENT` on the handler thread, not as a failed read, so
+  `ConsoleHost.Closing` runs the same rescue from there before `Restore()`. Ctrl+Break is excluded on
+  purpose. Once-only via `Interlocked`.
+- `FileIo.WriteRescue`: `<path>.save`, then `.save.1`..., `FileMode.CreateNew` so nothing is ever overwritten,
+  encoding and BOM kept, buffer stays modified. `nib.save` in the current directory for an unnamed buffer.
+- `FileIo.Save` writes the temp file through a `FileStream` and `Flush(flushToDisk: true)` before the replace.
+- `Cursor.Up`/`Down` at the buffer edges no longer call `RememberColumn`.
+- Not verified on hardware: closing a window over a modified buffer. 431 tests.
 
 ### 2026-11-29 (save asks when the file changed on disk)
 

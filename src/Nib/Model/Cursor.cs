@@ -64,16 +64,19 @@ public sealed class Cursor
         RememberColumn();
     }
 
+    // At the first or last line, Up and Down go to that line's start or end, as nano
+    // does, but leave DesiredColumn alone: Up on line 1 then Down should come back to
+    // the column the user was on, which is the whole point of remembering it.
     public void Up()
     {
-        if (Row == 0) { Col = 0; RememberColumn(); return; }
+        if (Row == 0) { Col = 0; return; }
         Row--;
         Col = TabStops.DisplayToCharColumn(CurrentLine, DesiredColumn, _tabWidth);
     }
 
     public void Down()
     {
-        if (Row >= _buffer.LineCount - 1) { Col = CurrentLine.Length; RememberColumn(); return; }
+        if (Row >= _buffer.LineCount - 1) { Col = CurrentLine.Length; return; }
         Row++;
         Col = TabStops.DisplayToCharColumn(CurrentLine, DesiredColumn, _tabWidth);
     }

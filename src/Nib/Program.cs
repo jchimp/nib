@@ -106,6 +106,19 @@ internal static class Program
             return 1;
         }
 
+        // Two ways to get here: the window closing (control-handler thread, process
+        // dies right after) and a failed read (loop thread). Once only, whichever
+        // comes first.
+        int rescued = 0;
+        string? rescuedTo = null;
+        void Rescue()
+        {
+            if (Interlocked.Exchange(ref rescued, 1) != 0) return;
+            if (buffer is { IsModified: true } b)
+                rescuedTo = FileIo.WriteRescue(b, Environment.CurrentDirectory);
+        }
+        if (!probe) ConsoleHost.Closing = Rescue;
+
         try
         {
             if (probe) Probe.Run(host);
@@ -114,6 +127,14 @@ internal static class Program
                 configProblem is null ? MessageKind.Info : MessageKind.Error,
                 config.AutoIndent, config.TabsToSpaces).Run();
             return 0;
+        }
+        catch (ConsoleLostException ex)
+        {
+            try { Rescue(); }
+            catch (Exception saveEx) { Console.Error.WriteLine($"nib: rescue copy failed: {saveEx.Message}"); }
+            Console.Error.WriteLine($"nib: {ex.Message}"
+                + (rescuedTo is null ? "" : $" Unsaved text written to {rescuedTo}"));
+            return 1;
         }
         finally
         {
@@ -401,7 +422,9 @@ internal sealed class Editor
                         case EditorAction.Stats: ShowStats(); break;
                     }
                 }
-                catch (Exception ex) when (ex is not OutOfMemoryException)
+                // Not ConsoleLostException: a modal's read failing lands here, and
+                // recovering would loop straight back into the dead handle.
+                catch (Exception ex) when (ex is not OutOfMemoryException and not ConsoleLostException)
                 {
                     Recover(ex);
                 }

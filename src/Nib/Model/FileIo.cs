@@ -45,6 +45,42 @@ public static class FileIo
         return buffer.DiskWriteTimeUtc is not { } stamp || File.GetLastWriteTimeUtc(target) != stamp;
     }
 
+    /// <summary>
+    /// nano's emergency save: when the console dies under a modified buffer, write it
+    /// to <c>&lt;path&gt;.save</c> (or <c>nib.save</c> in <paramref name="fallbackDirectory"/>
+    /// for a buffer with no name), then <c>.save.1</c>, <c>.save.2</c>... if those exist.
+    /// Never touches the real file and never overwrites anything: the user decides
+    /// later which version wins. Does not mark the buffer saved. Returns the path
+    /// written.
+    /// </summary>
+    public static string WriteRescue(TextBuffer buffer, string fallbackDirectory)
+    {
+        string stem = buffer.Path is { } p
+            ? Path.GetFullPath(p) + ".save"
+            : Path.Combine(fallbackDirectory, "nib.save");
+
+        byte[] body = buffer.Encoding.Encoding.GetBytes(buffer.ToText());
+        for (int n = 0; n < 1000; n++)
+        {
+            string candidate = n == 0 ? stem : $"{stem}.{n}";
+            try
+            {
+                // CreateNew is the no-overwrite rule, and it holds even against a file
+                // that appeared between a check and the open.
+                using var stream = new FileStream(candidate, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                stream.Write(buffer.Encoding.Bom);
+                stream.Write(body);
+                stream.Flush(flushToDisk: true);
+                return candidate;
+            }
+            catch (IOException) when (File.Exists(candidate))
+            {
+                // Taken; try the next number.
+            }
+        }
+        throw new IOException($"No free name for a rescue copy next to {stem}.");
+    }
+
     // The target's time, not the link's: a symlink's own timestamp does not move when
     // the file it points at is edited.
     private static DateTime WriteTimeOf(string path) =>
@@ -84,9 +120,17 @@ public static class FileIo
         string dir = Path.GetDirectoryName(target) ?? ".";
         string temp = Path.Combine(dir, $".{Path.GetFileName(target)}.nib-tmp");
 
-        File.WriteAllBytes(temp, output);
         try
         {
+            // Flushed to the disk, not only to the OS cache, before the replace. Without
+            // it a power cut after the rename can leave the file pointing at data that
+            // was never written: the truncated config the summary above rules out.
+            using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(output);
+                stream.Flush(flushToDisk: true);
+            }
+
             // A dangling link takes the Move branch and creates its target, which is
             // what writing through a link means.
             if (File.Exists(target))

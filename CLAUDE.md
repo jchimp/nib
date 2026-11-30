@@ -253,6 +253,21 @@ layout.
 **Open `CONIN$`/`CONOUT$`, not `GetStdHandle`.** Std handles may be redirected
 (`nib file | more`, launched from a wrapper). nano does the same.
 
+**A dead console throws; it must not be recovered from.** `InputReader.ReadBatch`
+throws `ConsoleLostException` when `ReadConsoleInputW` fails. It used to return 0, the
+same as "nothing decoded", and every input loop called it again forever. The
+per-keystroke catch in `Editor.Run` excludes that exception on purpose, because modal
+loops run inside it and recovering would put them straight back on the dead handle.
+
+**Unsaved text gets a rescue copy when the console goes away, as nano does.** Closing
+the window arrives as `CTRL_CLOSE_EVENT` on the control-handler thread, and the process
+is killed when the handler returns; a failed read arrives on the loop thread. Both run
+the same once-only `Rescue` in `Main` (`ConsoleHost.Closing` is the hook, so
+`Terminal/` stays ignorant of buffers). `FileIo.WriteRescue` writes `<path>.save` or
+`.save.N` with `FileMode.CreateNew` and never touches the real file. The handler-thread
+read races an edit in theory; the loop is blocked in a read almost always, and a torn
+copy beside an intact original is still better than nothing. Ctrl+Break is not rescued.
+
 **`DISABLE_NEWLINE_AUTO_RETURN`** stops the console scrolling the whole buffer
 when we write the bottom-right cell — which a full-screen renderer does on every
 frame.
@@ -673,7 +688,7 @@ newest section matches the csproj `<Version>`.
   on a real console; the foundation is cleared for phase 2.
 - **Phases 2–5 implemented and unit-tested.** Phase 5 landed 2026-07-27; daily use
   since has discharged most of the interactive acceptance for phases 3–5.
-- **Phase 6 in progress (420 tests, CI on every push and PR).** 6a (keymap/startup papercuts, TypeScript),
+- **Phase 6 in progress (431 tests, CI on every push and PR).** 6a (keymap/startup papercuts, TypeScript),
   6b (config.toml) and 6c (search, replace, `^H` help screen, `^W` counts) all
   landed 2026-08-23; 6d (mouse) landed 2026-09-19. All four want a hardware pass.
   See `docs/ROADMAP.md` and `docs/PROGRESS.md`.

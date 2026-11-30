@@ -78,6 +78,32 @@ public class CursorTests
     }
 
     [Fact]
+    public void Up_on_the_first_line_keeps_the_desired_column()
+    {
+        var b = Buffer("0123456789", "0123456789");
+        var c = new Cursor(b);
+        c.MoveTo(0, 6);
+        c.Up();                   // already at the top: goes to column 0
+        Assert.Equal(0, c.Col);
+        c.Down();                 // column 6 comes back
+        Assert.Equal(1, c.Row);
+        Assert.Equal(6, c.Col);
+    }
+
+    [Fact]
+    public void Down_on_the_last_line_keeps_the_desired_column()
+    {
+        var b = Buffer("0123456789", "0123456789");
+        var c = new Cursor(b);
+        c.MoveTo(1, 3);
+        c.Down();                 // already at the bottom: goes to the line's end
+        Assert.Equal(10, c.Col);
+        c.Up();                   // column 3 comes back
+        Assert.Equal(0, c.Row);
+        Assert.Equal(3, c.Col);
+    }
+
+    [Fact]
     public void Desired_column_tracks_display_column_through_tabs()
     {
         // "\tX" — 'X' sits at display column 8. Moving down should land at display 8.
