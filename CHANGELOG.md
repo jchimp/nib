@@ -6,6 +6,8 @@ release, and its text becomes the GitHub release notes.
 
 ## Unreleased
 
+## 0.8.1 (2026-11-29)
+
 ### Added
 
 - If the console goes away while a file has unsaved changes (the window or tab
