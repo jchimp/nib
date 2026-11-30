@@ -45,6 +45,7 @@ usage: nib [options] [+LINE] [file]
   --tab-width <n>          1-16, default 8
   --mouse, --no-mouse
   --no-config              ignore config.toml
+  --                       end of options, for a file name that starts with -
   -h, --help
   -v, --version
 ```

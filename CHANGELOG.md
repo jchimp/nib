@@ -16,6 +16,12 @@ release, and its text becomes the GitHub release notes.
 
 ### Changed
 
+- A bad command line now stops nib with a message and exit code 2 instead of
+  being ignored: an unknown option, a `--tab-width` outside 1-16 or with no
+  number, an unknown `--theme`, or a second file name. Before,
+  `nib --tab-width a.conf` used `a.conf` as the tab width and opened an empty
+  buffer. `--` now ends the options, so `nib -- -notes.md` opens a file whose
+  name starts with `-`.
 - Saving now waits for the data to reach the disk before it replaces the file,
   so a power cut during a save cannot leave a truncated file.
 

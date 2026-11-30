@@ -59,11 +59,87 @@ public class StartupArgsTests
     [InlineData("0")]
     [InlineData("99")]
     [InlineData("four")]
-    public void An_out_of_range_tab_width_falls_through_to_the_config_and_default(string value)
+    public void A_bad_tab_width_is_a_problem_not_a_silent_default(string value)
     {
-        // Null rather than clamped: the same rule as the file. A refused flag should
-        // leave whatever config.toml says standing, not silently become 8.
-        Assert.Null(CommandLine.Parse(new[] { "--tab-width", value }).TabWidth);
+        // Null rather than clamped, and reported: Main refuses to open on it.
+        ParsedArgs args = CommandLine.Parse(new[] { "--tab-width", value });
+        Assert.Null(args.TabWidth);
+        Assert.Single(args.Problems);
+    }
+
+    [Fact]
+    public void Tab_width_does_not_swallow_the_file_name()
+    {
+        // Before, this used "a.conf" as the value and opened an empty unnamed buffer.
+        ParsedArgs args = CommandLine.Parse(new[] { "--tab-width", "a.conf" });
+        Assert.Equal("a.conf", args.File);
+        Assert.Contains(args.Problems, p => p.Contains("--tab-width needs a number", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Tab_width_at_the_end_is_a_problem()
+    {
+        Assert.Single(CommandLine.Parse(new[] { "--tab-width" }).Problems);
+    }
+
+    private static readonly string[] Themes = ["dark-plus", "monokai"];
+
+    [Fact]
+    public void An_unknown_theme_is_a_problem_that_lists_the_real_ones()
+    {
+        ParsedArgs args = CommandLine.Parse(new[] { "--theme", "nope", "a.conf" }, Themes);
+        Assert.Null(args.Theme);
+        Assert.Equal("a.conf", args.File);
+        string problem = Assert.Single(args.Problems);
+        Assert.Contains("nope", problem, StringComparison.Ordinal);
+        Assert.Contains("monokai", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_known_theme_parses_when_the_list_is_given()
+    {
+        ParsedArgs args = CommandLine.Parse(new[] { "--theme", "monokai" }, Themes);
+        Assert.Equal("monokai", args.Theme);
+        Assert.Empty(args.Problems);
+    }
+
+    [Fact]
+    public void Theme_with_no_name_is_a_problem()
+    {
+        Assert.Single(CommandLine.Parse(new[] { "--theme" }, Themes).Problems);
+    }
+
+    [Theory]
+    [InlineData("--lnie-numbers")]
+    [InlineData("-x")]
+    public void An_unknown_option_is_a_problem(string flag)
+    {
+        string problem = Assert.Single(CommandLine.Parse(new[] { flag, "a.conf" }).Problems);
+        Assert.Contains(flag, problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_second_file_is_a_problem()
+    {
+        ParsedArgs args = CommandLine.Parse(new[] { "a.conf", "b.conf" });
+        Assert.Equal("a.conf", args.File);
+        string problem = Assert.Single(args.Problems);
+        Assert.Contains("b.conf", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Double_dash_lets_a_file_name_start_with_a_dash()
+    {
+        ParsedArgs args = CommandLine.Parse(new[] { "-l", "--", "-notes.md" });
+        Assert.True(args.LineNumbers);
+        Assert.Equal("-notes.md", args.File);
+        Assert.Empty(args.Problems);
+    }
+
+    [Fact]
+    public void A_clean_command_line_has_no_problems()
+    {
+        Assert.Empty(CommandLine.Parse(new[] { "--theme", "monokai", "-l", "--tab-width", "4", "+3", "x.yaml" }, Themes).Problems);
     }
 
     [Fact]
@@ -73,6 +149,12 @@ public class StartupArgsTests
 
         Assert.True(args.Soak);
         Assert.Equal(new[] { "fixtures", "20" }, args.Positional);
+    }
+
+    [Fact]
+    public void Soak_with_a_third_positional_is_a_problem()
+    {
+        Assert.Single(CommandLine.Parse(new[] { "--soak", "fixtures", "20", "extra" }).Problems);
     }
 
     [Fact]

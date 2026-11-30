@@ -484,6 +484,14 @@ values there is no way to distinguish "`--no-mouse` was not passed" from "mouse 
 false", so a config key could never beat a flag nobody typed. Don't tidy the `?`
 away.
 
+**A bad command line exits 2; a bad config line does not.** `CommandLine.Parse` puts
+every problem on `ParsedArgs.Problems` and `Main` prints them and returns 2 before the
+console is acquired: the user is typing that line now and wants the error in their
+shell. `config.toml` persists, so its problems open the editor and report on the
+message row. Do not unify the two. A flag consumes its value only when the value is
+valid (`--tab-width a.conf` keeps the file), and `--` ends options, which is what keeps
+a file named `-x` openable now that `-x` is an error.
+
 `Model/Config.cs` is console-free like the rest of `Model/`, which is why `Load`
 takes the valid theme ids as a parameter instead of asking `GrammarManifest` for
 them. The parser is hand-rolled — a TOML package for one table and four keys would
@@ -694,7 +702,7 @@ newest section matches the csproj `<Version>`.
   on a real console; the foundation is cleared for phase 2.
 - **Phases 2–5 implemented and unit-tested.** Phase 5 landed 2026-07-27; daily use
   since has discharged most of the interactive acceptance for phases 3–5.
-- **Phase 6 in progress (443 tests, CI on every push and PR).** 6a (keymap/startup papercuts, TypeScript),
+- **Phase 6 in progress (454 tests, CI on every push and PR).** 6a (keymap/startup papercuts, TypeScript),
   6b (config.toml) and 6c (search, replace, `^H` help screen, `^W` counts) all
   landed 2026-08-23; 6d (mouse) landed 2026-09-19. All four want a hardware pass.
   See `docs/ROADMAP.md` and `docs/PROGRESS.md`.

@@ -20,9 +20,21 @@ internal static class Program
 {
     private static int Main(string[] args)
     {
-        ParsedArgs cli = CommandLine.Parse(args);
+        GrammarManifest manifest = GrammarManifest.Load();
+        ParsedArgs cli = CommandLine.Parse(args, manifest.ThemeIds);
         if (cli.Help) { PrintHelp(); return 0; }
         if (cli.Version) { PrintVersion(); return 0; }
+
+        // A bad command line stops here, before the console is touched: the user is
+        // typing it right now, so the error belongs in their shell, and exit code 2 is
+        // the usual "usage error". config.toml problems are different: the file
+        // persists, so those open the editor anyway and report on the message row.
+        if (cli.Problems.Count > 0)
+        {
+            foreach (string problem in cli.Problems) Console.Error.WriteLine($"nib: {problem}");
+            Console.Error.WriteLine("Run nib --help for usage.");
+            return 2;
+        }
 
         // Diagnostic path: no console acquisition, no config, ordinary stdout. See Soak.
         if (cli.Soak)
@@ -42,7 +54,7 @@ internal static class Program
         {
             config = Config.Load(
                 Config.DefaultPath,
-                GrammarManifest.Load().ThemeIds,
+                manifest.ThemeIds,
                 out IReadOnlyList<string> problems);
             if (problems.Count > 0) configProblem = Config.DescribeProblems(problems);
         }
@@ -161,6 +173,7 @@ internal static class Program
         Console.WriteLine("                 capture the mouse (default on; --no-mouse gives the");
         Console.WriteLine("                 terminal its own drag-select and copy)");
         Console.WriteLine("  --no-config    ignore config.toml");
+        Console.WriteLine("  --             end of options, for a file name that starts with -");
         Console.WriteLine("  --probe        run the phase-1 terminal probe");
         Console.WriteLine("  --soak [dir] [passes]");
         Console.WriteLine("                 tokenizer soak test; not part of the editor");
@@ -168,6 +181,7 @@ internal static class Program
         Console.WriteLine("  -v, --version");
         Console.WriteLine();
         Console.WriteLine("A file that does not exist opens as a new, empty buffer under that name.");
+        Console.WriteLine("A bad option or value prints the problem and exits with code 2.");
         Console.WriteLine();
         Console.WriteLine($"config: {Config.DefaultPath}");
         Console.WriteLine("        [editor] theme, tab_width, mouse, line_numbers, auto_indent,");
