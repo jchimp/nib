@@ -524,6 +524,18 @@ internal sealed class Editor
     // path on success, so after a save-as the title row and the next ^S both follow.
     private bool WriteTo(string path)
     {
+        // Only for the buffer's own file. Save As to a different path has already
+        // asked about overwriting whatever is there.
+        bool ownFile = _buffer.Path is not null
+            && string.Equals(Path.GetFullPath(path), Path.GetFullPath(_buffer.Path), StringComparison.OrdinalIgnoreCase);
+        if (ownFile && FileIo.ChangedOnDisk(_buffer)
+            && Confirm("File changed on disk since nib read it. Overwrite?   Y: yes   N: no") != 'y')
+        {
+            // ^O to another name keeps both versions.
+            _view.Message = "Not saved; ^O saves under another name";
+            return false;
+        }
+
         try
         {
             FileIo.Save(_buffer, path);

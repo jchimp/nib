@@ -6,6 +6,13 @@ release, and its text becomes the GitHub release notes.
 
 ## Unreleased
 
+### Changed
+
+- `^S` asks before it overwrites a file that changed on disk after nib opened
+  it (a sync client, a script or another editor wrote it). Answer N to keep
+  the other version and use `^O` to save under another name. Quitting with
+  unsaved changes asks the same, and N there keeps nib open.
+
 ### Fixed
 
 - `install.ps1` and `uninstall.ps1` no longer delete files that are not nib's.

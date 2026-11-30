@@ -20,11 +20,35 @@ public static class FileIo
 
     public static TextBuffer Load(string path)
     {
+        // Stamped *before* the read: a write landing between the two then leaves the
+        // stamp older than the file, and the next save asks. Stamped after, that
+        // write would be lost without a word.
+        DateTime stamp = WriteTimeOf(path);
         byte[] bytes = File.ReadAllBytes(path);
         (DocumentEncoding enc, int bomLen) = DetectEncoding(bytes);
         string text = enc.Encoding.GetString(bytes, bomLen, bytes.Length - bomLen);
-        return new TextBuffer(SplitLines(text), enc, path);
+        return new TextBuffer(SplitLines(text), enc, path) { DiskWriteTimeUtc = stamp };
     }
+
+    /// <summary>
+    /// True when the file at the buffer's path is not the one nib last read or wrote:
+    /// its last-write time moved, or a file now stands where there was none. A sync
+    /// client, a deploy script or a second editor did that, and saving now would throw
+    /// their change away. False with no path, or when the file is gone (a save just
+    /// recreates it, and there is nothing on disk to lose).
+    /// </summary>
+    public static bool ChangedOnDisk(TextBuffer buffer)
+    {
+        if (buffer.Path is null) return false;
+        string target = ResolveLinkTarget(buffer.Path);
+        if (!File.Exists(target)) return false;
+        return buffer.DiskWriteTimeUtc is not { } stamp || File.GetLastWriteTimeUtc(target) != stamp;
+    }
+
+    // The target's time, not the link's: a symlink's own timestamp does not move when
+    // the file it points at is edited.
+    private static DateTime WriteTimeOf(string path) =>
+        File.GetLastWriteTimeUtc(ResolveLinkTarget(path));
 
     /// <summary>
     /// Write <paramref name="buffer"/> to <paramref name="path"/> atomically: a temp
@@ -80,6 +104,7 @@ public static class FileIo
         // The path the user typed, not the target: the title row should keep saying
         // what they opened, and the next save resolves again (one stat).
         buffer.Path = path;
+        buffer.DiskWriteTimeUtc = File.GetLastWriteTimeUtc(target);
         buffer.MarkSaved();
     }
 

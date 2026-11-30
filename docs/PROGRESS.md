@@ -5,7 +5,7 @@ Phase 6 (polish). 6a/6b/6c all landed 2026-08-23; a senior review pass over 0.6.
 fixed a real rendering bug (tabs painted over the line-number gutter). 6d (mouse) landed 2026-09-19, verified on hardware,
 and flipped `mouse` back on by default. A second review pass over 0.8.0 (2026-11-28) found the installer
 deleting folders it did not own; that, the frame-flicker fix, CI and pinned packages landed 2026-11-29.
-413 tests green. Next is the save-over-a-changed-file check, then the 6b/6c hardware passes.
+The save-over-a-changed-file check landed the same day. 420 tests green. Next are the 6b/6c hardware passes.
 
 
 ## Open Todos
@@ -41,7 +41,7 @@ are checked so the list stays a record of the whole pass rather than only what i
 - [x] **L-4** `src/Nib/UI` renamed to `src/Nib/Ui` to match the namespace and the docs
 - [x] **M-2** Pin `xunit`/`xunit.runner.visualstudio`/`Microsoft.NET.Test.Sdk` off `2.*`/`3.*`/`17.*` — the release gate runs on packages that can drift. Pinned exactly; lock files tried and dropped (see 2026-11-29)
 - [x] **M-3** A `windows-latest` build+test workflow, so 352 tests and `ScriptEncodingTests` run at push rather than only at release
-- [ ] **H-3** Save silently clobbers a file changed on disk since load — stash the mtime and route a mismatch through the existing `Confirm`. The one real data-loss path
+- [x] **H-3** Save silently clobbers a file changed on disk since load — stash the mtime and route a mismatch through the existing `Confirm`. The one real data-loss path
 - [ ] **M-5 / L-1** Bad `--tab-width`/`--theme` values, unknown flags and extra positional args are all silently ignored; route them through the message-row channel `config.toml` problems already use
 - [ ] **M-6** `FileIo.Save` does not flush to disk before `File.Replace`, so the "never a truncated config" comment overstates the guarantee
 - [ ] **M-4** `ReadBatch` returns 0 both for "nothing decoded" and for a failed `ReadConsoleInputW`, so a dead console handle busy-spins the loop instead of blocking
@@ -63,6 +63,15 @@ carried over from August are tracked above, not repeated here:
       file if that host is a work machine
 
 ## Progress Log
+
+### 2026-11-29 (save asks when the file changed on disk)
+
+- Closes August's H-3, the one data-loss path. `TextBuffer.DiskWriteTimeUtc` is stamped by `FileIo.Load`
+  (before the read, so a write landing during it errs toward asking) and by `FileIo.Save`; both use the
+  symlink target's time. `FileIo.ChangedOnDisk` is true when the time moved or a file appeared where there
+  was none; false when the file is gone. `Editor.WriteTo` checks it only for the buffer's own path, since
+  Save As to another path already asks. N answers "Not saved; ^O saves under another name". Seven tests.
+  420 tests.
 
 ### 2026-11-29 (review fixes over 0.8.0)
 

@@ -95,7 +95,7 @@ drag-select-and-copy instead.
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste |
 | Ctrl+K / Ctrl+U | Cut line / paste line |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
-| Ctrl+S | Save |
+| Ctrl+S | Save (asks first if the file changed on disk since nib read it) |
 | Ctrl+O | Save as (prompts for the name, pre-filled with the current one) |
 | Ctrl+Q | Quit |
 | Ctrl+X | Cut, or quit with no selection |

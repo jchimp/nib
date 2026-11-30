@@ -487,6 +487,14 @@ it is one undo step. Tabs-to-spaces measures from the selection start when there
 one, because that is where the spaces land once the selection is typed over; it uses
 `Cursor.TabWidth` so the caret and the expansion can never disagree about the stop.
 
+**`^S` asks when the file changed on disk.** `TextBuffer.DiskWriteTimeUtc` is the
+target's last-write time at load (taken *before* the read, so a racing write errs toward
+asking) and after each save. `FileIo.ChangedOnDisk` compares it; a file that appeared
+where there was none counts as changed, a deleted one does not. The check lives in
+`Editor.WriteTo` and fires only for the buffer's own path. A sync client that rewrites
+the timestamp without changing content gives a false prompt; that is the safe direction,
+so do not "fix" it by comparing content.
+
 **`^O` is Save As and must always prompt.** It shared `EditorAction.Save` with `^S`
 until 2026-09-12, and `DoSave` only prompts on a pathless buffer — so on any real
 file `^O` silently overwrote. `KeymapTests` pins the two actions apart. Save As
@@ -665,7 +673,7 @@ newest section matches the csproj `<Version>`.
   on a real console; the foundation is cleared for phase 2.
 - **Phases 2–5 implemented and unit-tested.** Phase 5 landed 2026-07-27; daily use
   since has discharged most of the interactive acceptance for phases 3–5.
-- **Phase 6 in progress (413 tests, CI on every push and PR).** 6a (keymap/startup papercuts, TypeScript),
+- **Phase 6 in progress (420 tests, CI on every push and PR).** 6a (keymap/startup papercuts, TypeScript),
   6b (config.toml) and 6c (search, replace, `^H` help screen, `^W` counts) all
   landed 2026-08-23; 6d (mouse) landed 2026-09-19. All four want a hardware pass.
   See `docs/ROADMAP.md` and `docs/PROGRESS.md`.
