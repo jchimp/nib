@@ -43,7 +43,7 @@ are checked so the list stays a record of the whole pass rather than only what i
 - [x] **M-2** Pin `xunit`/`xunit.runner.visualstudio`/`Microsoft.NET.Test.Sdk` off `2.*`/`3.*`/`17.*` — the release gate runs on packages that can drift. Pinned exactly; lock files tried and dropped (see 2026-11-29)
 - [x] **M-3** A `windows-latest` build+test workflow, so 352 tests and `ScriptEncodingTests` run at push rather than only at release
 - [x] **H-3** Save silently clobbers a file changed on disk since load — stash the mtime and route a mismatch through the existing `Confirm`. The one real data-loss path
-- [ ] **M-5 / L-1** Bad `--tab-width`/`--theme` values, unknown flags and extra positional args are all silently ignored; route them through the message-row channel `config.toml` problems already use
+- [x] **M-5 / L-1** Bad `--tab-width`/`--theme` values, unknown flags and extra positional args are all silently ignored. Done 2026-11-29, but not via the message row: they print and exit 2 (decided: a typed command line wants an immediate error; config.toml persists, so it still opens and reports)
 - [x] **M-6** `FileIo.Save` does not flush to disk before `File.Replace`, so the "never a truncated config" comment overstates the guarantee
 - [x] **M-4** `ReadBatch` returns 0 both for "nothing decoded" and for a failed `ReadConsoleInputW`, so a dead console handle busy-spins the loop instead of blocking
 - [x] **M-7** Extract `Editor` from the 863-line `Program.cs` and get `DoReplace`'s walk under test (2026-11-29)
@@ -66,6 +66,16 @@ carried over from August are tracked above, not repeated here:
       home NAS
 
 ## Progress Log
+
+### 2026-11-29 (command-line errors)
+
+- `ParsedArgs.Problems`: unknown option, `--tab-width` missing/non-numeric/out of range, `--theme` missing or
+  not in the manifest's theme ids, a second file, a third `--soak` positional. `Main` prints each as
+  `nib: ...`, then "Run nib --help for usage.", and returns 2 before the console is acquired.
+- `--tab-width` consumes its value only if it parses as a number, so `nib --tab-width a.conf` keeps the file.
+- `--` ends options, needed now that an unknown `-name` is an error. `Parse` takes the theme ids as a
+  parameter so it stays testable without the embedded manifest; `Main` loads the manifest once for both.
+- Checked against the built exe: five bad command lines, each printed its problem and exited 2. 454 tests.
 
 ### 2026-11-29 (Program.cs split, ReplaceWalk)
 
