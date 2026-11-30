@@ -39,7 +39,10 @@ buffers. Every feature request gets measured against "would nano have this?"
 
 ```
 src/Nib/
-  Program.cs
+  Program.cs     Main, --help, --version
+  CommandLine.cs ParsedArgs and Parse
+  Editor.cs      the loop: Run, Draw, Present (partial class; also
+                 Editor.Files.cs, Editor.Search.cs, Editor.Modals.cs)
   Terminal/      NativeMethods, ConsoleHost, TerminalWriter, InputReader,
                  InputEvents, Clipboard, Screen (phase 2)
   Model/         TextBuffer, Line, Cursor, Selection, Undo/, FileIo   (phase 3)
@@ -49,7 +52,8 @@ src/Nib/
                  RawGrammarFixup, StateEquivalence, Soak            (phase 5)
   Ui/            EditorView, StatusBar, HelpBar, Prompt               (phase 3+)
                  HelpScreen                                           (phase 6c)
-  Commands/      Keymap, Commands                                     (phase 3+)
+  Commands/      Keymap, EditorCommands                               (phase 3+)
+                 ReplaceWalk (the ^R loop, testable)
   Resources/     Grammars/*.json.gz, Themes/*.json.gz  (generated, committed)
 grammars/manifest.json
 scripts/        fetch-grammars.ps1, release.ps1 + release.settings.psd1,
@@ -577,7 +581,9 @@ is the single outcome→text mapping shared by that status and by `Report`'s mes
 they said different things about the same outcome while it was written out twice.
 
 **`^R` scopes to the selection, and `CurrentSelection()` must be called before the first
-search.** A hit calls `SelectRange`, which overwrites the very selection the pass is
+search.** The walk is `Commands/ReplaceWalk.cs`, which takes the per-hit question as a
+`Func<ReplaceAnswer>` so `ReplaceWalkTests` drive it with scripted answers; the editor
+only prompts and reports. A hit calls `SelectRange`, which overwrites the very selection the pass is
 bounded by. `Model/ReplaceScope.cs` holds the bound and its arithmetic, console-free like
 the rest of `Model/` — the `Editor` methods around it are untestable, and this is the part
 with edge cases. Its whole design rests on **replacements never moving a row**: term and
@@ -611,7 +617,7 @@ separator before "Display and counts", and the next line added has to pay the sa
 ## Mouse (phase 6d)
 
 `Ui/MouseHandler` is the `Keymap` of the mouse: it turns decoded events into caret,
-selection and viewport changes, and `Program.Run` only dispatches to it. It lives in
+selection and viewport changes, and `Editor.Run` only dispatches to it. It lives in
 `Ui/` because it needs `EditorView` for the geometry as well as `EditorCommands`, and
 `Commands/` does not reference `Ui/`.
 
@@ -688,7 +694,7 @@ newest section matches the csproj `<Version>`.
   on a real console; the foundation is cleared for phase 2.
 - **Phases 2–5 implemented and unit-tested.** Phase 5 landed 2026-07-27; daily use
   since has discharged most of the interactive acceptance for phases 3–5.
-- **Phase 6 in progress (431 tests, CI on every push and PR).** 6a (keymap/startup papercuts, TypeScript),
+- **Phase 6 in progress (443 tests, CI on every push and PR).** 6a (keymap/startup papercuts, TypeScript),
   6b (config.toml) and 6c (search, replace, `^H` help screen, `^W` counts) all
   landed 2026-08-23; 6d (mouse) landed 2026-09-19. All four want a hardware pass.
   See `docs/ROADMAP.md` and `docs/PROGRESS.md`.

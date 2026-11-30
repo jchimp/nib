@@ -46,7 +46,8 @@ are checked so the list stays a record of the whole pass rather than only what i
 - [ ] **M-5 / L-1** Bad `--tab-width`/`--theme` values, unknown flags and extra positional args are all silently ignored; route them through the message-row channel `config.toml` problems already use
 - [x] **M-6** `FileIo.Save` does not flush to disk before `File.Replace`, so the "never a truncated config" comment overstates the guarantee
 - [x] **M-4** `ReadBatch` returns 0 both for "nothing decoded" and for a failed `ReadConsoleInputW`, so a dead console handle busy-spins the loop instead of blocking
-- [ ] **M-7 / M-1** Extract `Editor` from the 863-line `Program.cs` and get `DoReplace`'s walk under test; revisit the unbudgeted `Walk(windowEnd, null)` at the same time, since both are the loop's frame budget
+- [x] **M-7** Extract `Editor` from the 863-line `Program.cs` and get `DoReplace`'s walk under test (2026-11-29)
+- [ ] **M-1** The unbudgeted `Walk(windowEnd, null)`: a far jump tokenizes every line between the frontier and the window in one frame. Measure first
 - [x] **L-2** `Cursor.Up()` at row 0 and `Down()` at the last row reset the desired column the class exists to preserve
 - [x] **L-3** A line clipped at the right edge loses its trailing selection cell. *Not a bug* (2026-11-29): the
       skipped cell would land at `sx >= width`, the same test that stops it being drawn, so it is never visible
@@ -65,6 +66,18 @@ carried over from August are tracked above, not repeated here:
       home NAS
 
 ## Progress Log
+
+### 2026-11-29 (Program.cs split, ReplaceWalk)
+
+- `Program.cs` (964 lines) is now `Program.cs` (Main, help, version, 212), `CommandLine.cs` (`ParsedArgs`,
+  `Parse`) and `Editor` as a partial class over `Editor.cs` (loop, draw), `Editor.Files.cs` (save, quit),
+  `Editor.Search.cs` and `Editor.Modals.cs`. Bodies moved byte for byte by line range; no behaviour change.
+- The ^R loop moved to `Commands/ReplaceWalk.cs`, with the per-hit question as `Func<ReplaceAnswer>`.
+  `ReplaceWalkTests`: 12 cases (Y/N/A/Esc, top start, wrap stop, selection bound, growing replacement, A in a
+  selection, caret and selection put back, absent term, `a` -> `aa`). 443 tests.
+- Seen while testing: `HighlightBudgetTests.An_edit_in_a_20k_line_file_re_tokenizes_within_the_frame_budget`
+  failed once (5 ms wall-clock limit, first run after a build) and passed on three reruns. Flaky, not caused
+  by this change; it can fail CI the same way.
 
 ### 2026-11-29 (rescue save, fsync, cursor column)
 
