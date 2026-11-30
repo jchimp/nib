@@ -194,7 +194,7 @@ public sealed class InputReader
         }
 
         // Low bits of dwButtonState, on every event. The same layout as our enum,
-        // which is not a coincidence â€” the constants below spell it out. A drag is
+        // which is not a coincidence — the constants below spell it out. A drag is
         // MOUSE_MOVED with Left still set; Windows never repeats the press.
         MouseButtons buttons = MouseButtons.None;
         if ((m.dwButtonState & NativeMethods.FROM_LEFT_1ST_BUTTON_PRESSED) != 0) buttons |= MouseButtons.Left;

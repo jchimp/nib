@@ -116,6 +116,14 @@ public sealed class EditorView
     public int CursorX { get; private set; }
     public int CursorY { get; private set; }
 
+    /// <summary>
+    /// Whether the hardware cursor should be shown at all. False when a wheel scroll
+    /// has moved the caret out of the window: <see cref="CursorX"/>/<see cref="CursorY"/>
+    /// are clamped onto the grid, so showing the cursor there would put a caret on a
+    /// line the caret is not on.
+    /// </summary>
+    public bool CursorVisible { get; private set; } = true;
+
     public EditorView(Screen screen, Viewport viewport, TextBuffer buffer, Cursor cursor)
     {
         _screen = screen;
@@ -216,6 +224,7 @@ public sealed class EditorView
         DrawBar(last, footer);
         CursorX = 0;
         CursorY = Math.Max(0, last);
+        CursorVisible = true;
     }
 
     private void DrawTitle()
@@ -420,6 +429,7 @@ public sealed class EditorView
             // + MessagePad: DrawMessage indents the prompt by its leading pad space.
             CursorX = Math.Min(_screen.Width - 1, MessagePad + p.Label.Length + p.Caret);
             CursorY = Math.Max(0, MessageRow);
+            CursorVisible = true;
             return;
         }
 
@@ -428,6 +438,7 @@ public sealed class EditorView
         int y = (_cursor.Row - _viewport.FirstLine) + 1; // +1 for the title row
         CursorX = Math.Clamp(x, gutter, Math.Max(gutter, _screen.Width - 1));
         CursorY = Math.Clamp(y, 1, Math.Max(1, TextRows));
+        CursorVisible = y >= 1 && y <= TextRows && x >= gutter && x < _screen.Width;
     }
 
     /// <summary>Whether screen row <paramref name="y"/> is one of the text rows.</summary>
@@ -435,7 +446,7 @@ public sealed class EditorView
 
     /// <summary>
     /// The buffer position a click on screen cell (<paramref name="x"/>, <paramref name="y"/>)
-    /// means â€” the inverse of <see cref="PlaceCursor"/>. Null when the row is not a
+    /// means — the inverse of <see cref="PlaceCursor"/>. Null when the row is not a
     /// text row (title, message, help). Within a text row nothing fails: the gutter
     /// maps to column 0, past end of line to the line's end, and below the last
     /// line to the last line, which is where nano puts a click there too.

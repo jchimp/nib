@@ -181,8 +181,8 @@ internal static class Program
         Console.WriteLine("  --tab-width <n>");
         Console.WriteLine($"                 tab stop every n columns, {Config.MinTabWidth}-{Config.MaxTabWidth} (default {TabStops.DefaultTabWidth})");
         Console.WriteLine("  --mouse, --no-mouse");
-        Console.WriteLine("                 capture the mouse (default off, so the terminal keeps");
-        Console.WriteLine("                 its own drag-select and copy)");
+        Console.WriteLine("                 capture the mouse (default on; --no-mouse gives the");
+        Console.WriteLine("                 terminal its own drag-select and copy)");
         Console.WriteLine("  --no-config    ignore config.toml");
         Console.WriteLine("  --probe        run the phase-1 terminal probe");
         Console.WriteLine("  --soak [dir] [passes]");
@@ -280,7 +280,7 @@ internal sealed class Editor
     private readonly MouseHandler _mouse;
     // Whether Draw() scrolls the view to the caret. Normally yes, and every
     // keystroke or click sets it back; only a wheel scroll clears it, because that
-    // is the one gesture that legitimately parts the view from the caret â€” the user
+    // is the one gesture that legitimately parts the view from the caret — the user
     // is looking, not moving.
     private bool _followCaret = true;
 
@@ -337,7 +337,6 @@ internal sealed class Editor
 
     public void Run()
     {
-        _host.ShowCursor();
         Draw();
 
         while (true)
@@ -473,8 +472,17 @@ internal sealed class Editor
         _highlighter.Pump();
         _highlighter.TokenizeWindow(_viewport.FirstLine, _view.TextRows);
         _view.Render();
+        Present();
+    }
+
+    // Write the frame the view just built: the Screen diff, then the cursor, inside
+    // one synchronized-output bracket and one flush.
+    private void Present()
+    {
+        _host.BeginFrame();
         _screen.Render(_host.Out);
         _host.Out.MoveTo(_view.CursorY + 1, _view.CursorX + 1);
+        _host.EndFrame(_view.CursorVisible);
         _host.Out.Flush();
     }
 
@@ -929,9 +937,7 @@ internal sealed class Editor
         while (true)
         {
             _view.RenderOverlay(HelpScreen.Title, HelpScreen.Lines, HelpScreen.Footer);
-            _screen.Render(_host.Out);
-            _host.Out.MoveTo(_view.CursorY + 1, _view.CursorX + 1);
-            _host.Out.Flush();
+            Present();
 
             _modalBatch.Clear();
             if (_reader.ReadBatch(_modalBatch) == 0) continue;

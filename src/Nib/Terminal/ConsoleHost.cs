@@ -23,6 +23,10 @@ public sealed class ConsoleHost : IDisposable
     private const string AltScreenOff = "\x1b[?1049l";
     private const string CursorShow = "\x1b[?25h";
     private const string CursorHide = "\x1b[?25l";
+    // DECSET 2026, synchronized output: the terminal holds the frame until the end
+    // marker and shows it whole. Terminals that do not know it ignore it.
+    private const string SyncBegin = "\x1b[?2026h";
+    private const string SyncEnd = "\x1b[?2026l";
     private const string SgrReset = "\x1b[0m";
     private const string ClearScreen = "\x1b[2J\x1b[H";
 
@@ -210,6 +214,25 @@ public sealed class ConsoleHost : IDisposable
     public void HideCursor() => Out.Write(CursorHide);
 
     public void ShowCursor() => Out.Write(CursorShow);
+
+    /// <summary>
+    /// Start a frame: synchronized output on, cursor hidden. Without both, the
+    /// terminal can show a half-written frame with the cursor passing through the
+    /// cells being written, which is the selection flicker on a double-click or at
+    /// the end of a drag. Pair with <see cref="EndFrame"/> before the flush.
+    /// </summary>
+    public void BeginFrame()
+    {
+        Out.Write(SyncBegin);
+        Out.Write(CursorHide);
+    }
+
+    /// <summary>End a frame: cursor shown if wanted, synchronized output off.</summary>
+    public void EndFrame(bool showCursor)
+    {
+        if (showCursor) Out.Write(CursorShow);
+        Out.Write(SyncEnd);
+    }
 
     /// <summary>Idempotent. Safe to call from any thread and from any number of exit paths.</summary>
     public void Restore()

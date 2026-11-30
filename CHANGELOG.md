@@ -6,6 +6,22 @@ release, and its text becomes the GitHub release notes.
 
 ## Unreleased
 
+### Fixed
+
+- `install.ps1` and `uninstall.ps1` no longer delete files that are not nib's.
+  Before, any folder with a `nib.exe` in it counted as a nib install, so
+  `-InstallDir C:\tools` emptied that folder on upgrade and uninstall deleted it.
+  The installer now records what it copied in `.nib-install`, and both scripts
+  remove only those files. A folder that holds other files and no record is
+  refused, and nothing in it is touched.
+- Each frame is now drawn as one unit with the cursor hidden while it draws,
+  which should stop the selection flickering on a double-click and at the end
+  of a drag.
+- After a mouse-wheel scroll moves the caret out of view, the cursor is hidden.
+  Before, it showed on the top or bottom row, on a line the caret was not on.
+- `nib --help` said the mouse is off by default. It is on, and the help now
+  says so.
+
 ## 0.8.0 (2026-11-22)
 
 ### Added

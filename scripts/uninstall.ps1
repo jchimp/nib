@@ -4,9 +4,10 @@
     Removes a nib install made by install.ps1.
 
 .DESCRIPTION
-    Settings > Apps > nib runs this script. It removes the install folder (the
-    folder this script is in), its entry in the user PATH, and the uninstall
-    entry.
+    Settings > Apps > nib runs this script. It removes the files install.ps1
+    put in the install folder (the folder this script is in; the list is in
+    .nib-install), then the folder if nothing else is left in it, its entry in
+    the user PATH, and the uninstall entry.
 
     It keeps your settings: %APPDATA%\nib\config.toml. Delete it by hand if you
     no longer want it.
@@ -39,6 +40,14 @@ $ErrorActionPreference = 'Stop'
 $AppName      = 'nib'
 $ExeName      = 'nib.exe'
 $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\nib'
+
+# Written by install.ps1: the names it copied into the install folder. Only
+# those are deleted, so files that are not nib's survive.
+$ManifestName = '.nib-install'
+
+# What a 0.7.x or 0.8.0 install held. Those wrote no manifest, so a folder
+# without one counts as nib's only if it holds nothing else.
+$LegacyNames = @('nib.exe', 'README.md', 'LICENSE', 'CHANGELOG.md', 'uninstall.ps1')
 
 function Write-Step { param([string]$Message) Write-Host "==> $Message" -ForegroundColor Cyan }
 function Write-Note { param([string]$Message) Write-Host "    $Message" -ForegroundColor DarkGray }
@@ -141,6 +150,29 @@ function Remove-FromUserPath {
     }
 }
 
+# --- ownership -------------------------------------------------------------
+#
+# Copied from install.ps1, which explains why "the folder has a nib.exe in it"
+# is not enough. Fix both.
+
+function Get-OwnedNames {
+    param([Parameter(Mandatory)][string] $Dir)
+
+    $manifest = Join-Path $Dir $ManifestName
+    if (Test-Path -LiteralPath $manifest) {
+        $names = @(Get-Content -LiteralPath $manifest | Where-Object {
+                $_ -and $_ -notmatch '[\\/:]' -and $_ -ne '.' -and $_ -ne '..'
+            })
+        return , @($names + $ManifestName)
+    }
+
+    $present = @(Get-ChildItem -LiteralPath $Dir -Force | ForEach-Object { $_.Name })
+    foreach ($name in $present) {
+        if ($LegacyNames -notcontains $name) { return $null }
+    }
+    return , $present
+}
+
 # --- checks ----------------------------------------------------------------
 
 $installDir = Get-FullPath $PSScriptRoot
@@ -151,6 +183,13 @@ $exePath    = Join-Path $installDir $ExeName
 # what stops it deleting scripts/.
 if (-not (Test-Path -LiteralPath $exePath)) {
     throw "$ExeName is not next to uninstall.ps1, so $installDir does not look like a nib install. Nothing was removed."
+}
+
+# Checked before any change, so a refusal leaves PATH and the Settings > Apps
+# entry as they were.
+$owned = Get-OwnedNames -Dir $installDir
+if ($null -eq $owned) {
+    throw "$installDir holds files nib did not install and has no $ManifestName to say which are nib's. Nothing was removed; delete nib's files by hand."
 }
 
 $modeText = ''
@@ -189,10 +228,20 @@ if (Test-Path -LiteralPath $UninstallKey) {
 
 # --- files -----------------------------------------------------------------
 
-Invoke-Change "remove $installDir" {
+Invoke-Change "remove nib's files from $installDir ($($owned -join ', '))" {
     # Windows will not delete a folder that is the current directory.
     Set-Location -LiteralPath ([System.IO.Path]::GetTempPath())
-    Remove-Item -LiteralPath $installDir -Recurse -Force
+    foreach ($name in $owned) {
+        $p = Join-Path $installDir $name
+        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+    }
+    # The folder goes only if nothing else is left in it.
+    if (@(Get-ChildItem -LiteralPath $installDir -Force).Count -eq 0) {
+        Remove-Item -LiteralPath $installDir -Force
+    }
+    else {
+        Write-Note "$installDir still holds files that are not nib's, so the folder is kept."
+    }
 }
 
 Write-Step 'Done'
