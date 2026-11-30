@@ -3,8 +3,9 @@
 ## Current Focus
 Phase 6 (polish). 6a/6b/6c all landed 2026-08-23; a senior review pass over 0.6.2 the same day found and
 fixed a real rendering bug (tabs painted over the line-number gutter). 6d (mouse) landed 2026-09-19, verified on hardware,
-and flipped `mouse` back on by default. 409 tests green. Next is the frame-flicker fix (cursor hide +
-synchronized output), then the 6b/6c hardware passes; the review's findings are queued below.
+and flipped `mouse` back on by default. A second review pass over 0.8.0 (2026-11-28) found the installer
+deleting folders it did not own; that, the frame-flicker fix, CI and pinned packages landed 2026-11-29.
+413 tests green. Next is the save-over-a-changed-file check, then the 6b/6c hardware passes.
 
 
 ## Open Todos
@@ -23,20 +24,23 @@ synchronized output), then the 6b/6c hardware passes; the review's findings are 
       `^H` at 80 columns and on a 24-row window; `^W` with and without a selection
 - [x] Phase 6d hardware pass: click, drag, Shift+click, double-click, right-click paste, wheel all work
       in Windows Terminal (2026-09-19)
-- [ ] Selection flickers on double-click and at the end of a drag: hide the cursor during the frame and
-      bracket it in DECSET 2026 synchronized output; fall back to `--probe` event logging if it persists
+- [x] Selection flickers on double-click and at the end of a drag: frames now hide the cursor and are
+      bracketed in DECSET 2026 synchronized output (2026-11-29)
+- [ ] Hardware check of that fix: double-click a word and end a drag in Windows Terminal, no flicker; wheel
+      the caret out of view, no cursor on screen; any key brings both back. If the flicker survives, teach
+      `--probe` to log button-carrying moves and capture the real event sequence
 - [ ] Phase 6b hardware pass, on the back of 6a:
- a config with all four keys non-default takes effect; `--theme` overrides it and `--no-config` ignores it; `mouse = false` gives the terminal its drag-select back and `mouse = true` takes it away; a corrupt line reports in red on the message row and the editor still opens
+ a config with all six keys non-default takes effect; `--theme` overrides it and `--no-config` ignores it; `mouse = false` gives the terminal its drag-select back and `mouse = true` takes it away; a corrupt line reports in red on the message row and the editor still opens
 - [ ] Decide whether to keep the committed 660 KB `tests/fixtures/sample-10k.txt` or gitignore + generate
 - [ ] Consider re-running `nib --soak` on any TextMateSharp or .NET upgrade — it is the only thing standing between us and the Onigwrap heap report
 
-From the 2026-08-23 review (`.review/2026-08-23/01-findings.md`), in the order it recommends. Done ones
+From the 2026-08-23 review (`docs/private/review/2026-08-23/01-findings.md`, local only), in the order it recommends. Done ones
 are checked so the list stays a record of the whole pass rather than only what is left:
 - [x] **H-1** Tab cells painted without the gutter offset, erasing the line number and shifting the selection highlight
 - [x] **H-2** Mouse captured by default while every event is discarded; message row also wiped by pointer movement
 - [x] **L-4** `src/Nib/UI` renamed to `src/Nib/Ui` to match the namespace and the docs
-- [ ] **M-2** Pin `xunit`/`xunit.runner.visualstudio`/`Microsoft.NET.Test.Sdk` off `2.*`/`3.*`/`17.*` and commit lock files — the release gate runs on packages that can drift
-- [ ] **M-3** A `windows-latest` build+test workflow, so 352 tests and `ScriptEncodingTests` run at push rather than only at release
+- [x] **M-2** Pin `xunit`/`xunit.runner.visualstudio`/`Microsoft.NET.Test.Sdk` off `2.*`/`3.*`/`17.*` and commit lock files — the release gate runs on packages that can drift
+- [x] **M-3** A `windows-latest` build+test workflow, so 352 tests and `ScriptEncodingTests` run at push rather than only at release
 - [ ] **H-3** Save silently clobbers a file changed on disk since load — stash the mtime and route a mismatch through the existing `Confirm`. The one real data-loss path
 - [ ] **M-5 / L-1** Bad `--tab-width`/`--theme` values, unknown flags and extra positional args are all silently ignored; route them through the message-row channel `config.toml` problems already use
 - [ ] **M-6** `FileIo.Save` does not flush to disk before `File.Replace`, so the "never a truncated config" comment overstates the guarantee
@@ -45,7 +49,39 @@ are checked so the list stays a record of the whole pass rather than only what i
 - [ ] **L-2** `Cursor.Up()` at row 0 and `Down()` at the last row reset the desired column the class exists to preserve
 - [ ] **L-3** A line clipped at the right edge loses its trailing selection cell
 
+From the 2026-11-28 review (`docs/private/review/2026-11-28-2255/01-findings.md`, local only). The items it
+carried over from August are tracked above, not repeated here:
+- [x] **H-1** `install.ps1`/`uninstall.ps1` treated any folder holding `nib.exe` as theirs and emptied or
+      deleted it; now a `.nib-install` manifest says which files are nib's
+- [x] **M-1** Frames painted with the cursor visible and unsynchronized; cursor shown on the wrong line after
+      a wheel scroll
+- [x] **L-1** `--help` said the mouse is off by default
+- [x] **L-2** Four comments with double-encoded em dashes
+- [x] **L-6** This file pointed at the old `.review/` path and said the config had four keys
+- [x] `scripts/old/` removed; the pre-0.8 release script is at `git show e42123c:scripts/old/release.ps1`
+- [ ] **L-5** `release.settings.psd1` names the NAS `\\CONAS01` in a public repo; move it to an untracked
+      file if that host is a work machine
+
 ## Progress Log
+
+### 2026-11-29 (review fixes over 0.8.0)
+
+- **Installer ownership.** Both scripts used "the folder has `nib.exe`" as proof the folder was nib's, then
+  removed everything in it. `install.ps1` now writes `.nib-install` listing the names it copied; upgrade and
+  uninstall delete only those, and uninstall removes the folder only if it is then empty. A folder without a
+  manifest passes only if it holds nothing but what 0.7.x/0.8.0 installed. Install also refuses when a
+  release file would overwrite a file that is not nib's. Verified under both Windows PowerShell 5.1 and
+  PowerShell 7 against scratch folders: fresh install and uninstall, a shared `tools` folder (install and
+  uninstall both refuse, decoy kept), a manifest install with a user file (kept through upgrade and
+  uninstall), a manifest-less 0.8.0 layout (upgrades), a clash (refused), and `-DryRun` (creates nothing).
+  The real Settings > Apps entry was exported first and restored after.
+- **Frames.** `Editor.Present` wraps each frame in DECSET 2026 with the cursor hidden, and shows it only when
+  `EditorView.CursorVisible`, which is false while a wheel scroll has the caret out of the window. Four tests.
+  Not yet checked on hardware.
+- `--help` mouse line corrected; four mangled em dashes fixed; `scripts/old/` removed.
+- Test packages pinned (`17.14.2`, `2.9.3`, `3.1.5`); `packages.lock.json` committed for both projects. A
+  self-contained release publish leaves the lock file unchanged. CI (`.github/workflows/ci.yml`) restores in
+  `--locked-mode` and runs the suite on `windows-latest`. 413 tests.
 
 ### 2026-09-19 (phase 6d: mouse)
 

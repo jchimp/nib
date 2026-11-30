@@ -53,7 +53,7 @@ src/Nib/
   Resources/     Grammars/*.json.gz, Themes/*.json.gz  (generated, committed)
 grammars/manifest.json
 scripts/        fetch-grammars.ps1, release.ps1 + release.settings.psd1,
-                install.ps1, uninstall.ps1; old/ holds the pre-0.8 scripts
+                install.ps1, uninstall.ps1
 tests/Nib.Tests/
 CHANGELOG.md
 ```
@@ -162,6 +162,15 @@ Verify a change to that code by checking `GetValueKind('Path')` is still
 `ExpandString` and the raw value is byte-identical after install-then-uninstall.
 Install to a scratch folder with `-InstallDir` so the real install is not touched,
 and save the raw value first.
+
+**The install folder is not nib's just because it holds `nib.exe`.** Until 0.8.0
+that was the whole guard, so `install.ps1 -InstallDir C:\tools` emptied a shared tools
+folder on upgrade and `uninstall.ps1` deleted it. The installer now writes
+`.nib-install` (one copied name per line), and both scripts delete only what it lists;
+uninstall removes the folder only if it is then empty. A folder with no manifest is
+accepted only if it holds nothing but `$LegacyNames` (what 0.7.x and 0.8.0 installed).
+`Get-OwnedNames` is duplicated in both scripts like the PATH code; fix both. Do not
+widen it back to "has nib.exe" to make an odd upgrade pass.
 
 **Keep `scripts/*.ps1` pure ASCII.** None of them carry a BOM, so Windows PowerShell
 5.1 decodes them as CP-1252, not UTF-8. A UTF-8 em dash is three bytes and the last
@@ -282,6 +291,13 @@ grid, diff against the front, emit minimal cursor-move + SGR runs into
 
 Budget: a full 200×50 redraw well under a millisecond. If it isn't, the diff is
 wrong or something is flushing mid-frame.
+
+Every frame goes through `Editor.Present`: `BeginFrame` (DECSET 2026 synchronized
+output, cursor hidden), the diff, the cursor move, then `EndFrame`, which shows the
+cursor only if `EditorView.CursorVisible`. That flag is false when a wheel scroll has
+left the caret outside the window; `CursorX`/`CursorY` are clamped onto the grid, so
+showing the cursor there would put it on the wrong line. A new modal that paints its
+own frame must call `Present`, not `Screen.Render` + `Flush` directly.
 
 24-bit color via `ESC[38;2;r;g;bm`. Windows Terminal renders it exactly. If
 `ENABLE_VIRTUAL_TERMINAL_PROCESSING` fails to set, we're on ancient conhost —
@@ -649,7 +665,7 @@ newest section matches the csproj `<Version>`.
   on a real console; the foundation is cleared for phase 2.
 - **Phases 2–5 implemented and unit-tested.** Phase 5 landed 2026-07-27; daily use
   since has discharged most of the interactive acceptance for phases 3–5.
-- **Phase 6 in progress (409 tests).** 6a (keymap/startup papercuts, TypeScript),
+- **Phase 6 in progress (413 tests, CI on every push and PR).** 6a (keymap/startup papercuts, TypeScript),
   6b (config.toml) and 6c (search, replace, `^H` help screen, `^W` counts) all
   landed 2026-08-23; 6d (mouse) landed 2026-09-19. All four want a hardware pass.
   See `docs/ROADMAP.md` and `docs/PROGRESS.md`.

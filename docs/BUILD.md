@@ -119,7 +119,8 @@ Two settings are deliberately absent, and adding them will cost you an afternoon
   *every* launch, and startup is already 135 ms against a sub-100 ms goal.
 
 The template has no smoke test of the published exe. The old nib-only script ran
-`nib --version` on the staged exe; it is kept in `scripts/old/` for reference.
+`nib --version` on the staged exe. It is in git history:
+`git show e42123c:scripts/old/release.ps1`.
 
 ## Installing a release
 
