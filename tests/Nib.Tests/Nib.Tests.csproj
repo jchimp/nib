@@ -16,12 +16,16 @@
          "reference to an executable" nudge — the tests need its types, not a
          second entry point. -->
     <NoWarn>$(NoWarn);NETSDK1150</NoWarn>
+
+    <!-- Exact versions plus a committed packages.lock.json: the release gate runs
+         this suite, so its own dependencies must not drift between clones. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
-    <PackageReference Include="xunit" Version="2.*" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.*" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>
 
   <ItemGroup>

@@ -51,6 +51,9 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <PublishReadyToRun>true</PublishReadyToRun>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- A committed packages.lock.json pins TextMateSharp's transitive packages
+         too, not only the one this file names. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <!-- Engine only. We deliberately do NOT reference TextMateSharp.Grammars: it

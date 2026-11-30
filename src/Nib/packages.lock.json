@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Microsoft.NET.ILLink.Tasks": {
+        "type": "Direct",
+        "requested": "[10.0.8, )",
+        "resolved": "10.0.8",
+        "contentHash": "dVbSXGIFNR5nZcv2tOLoWI+a9T4jtFd77IYjuND+QVe360qWgAF7H0WtoopYhRw/+SgpGUTyrkrh+65+ClNnfw=="
+      },
+      "TextMateSharp": {
+        "type": "Direct",
+        "requested": "[1.0.66, )",
+        "resolved": "1.0.66",
+        "contentHash": "Fndaokt1fFbHMcT3mGaoerHjWIjmTN8uuF3oGBlGPSwH42xMaVpW1XypZ6JixyQUh5FekZnRLnQLkEjhHDxmNg==",
+        "dependencies": {
+          "Onigwrap": "1.0.6"
+        }
+      },
+      "Onigwrap": {
+        "type": "Transitive",
+        "resolved": "1.0.6",
+        "contentHash": "nqmemnwPFmcLPINSEUsbj/jdZ+vhaRMG3E7G/4yGwFEzWusfCgucutMsIKxRXLo0buon35uZeXadnnT6r8fuqQ=="
+      }
+    },
+    "net10.0/win-x64": {
+      "Onigwrap": {
+        "type": "Transitive",
+        "resolved": "1.0.6",
+        "contentHash": "nqmemnwPFmcLPINSEUsbj/jdZ+vhaRMG3E7G/4yGwFEzWusfCgucutMsIKxRXLo0buon35uZeXadnnT6r8fuqQ=="
+      }
+    }
+  }
+}
