@@ -6,6 +6,15 @@ release, and its text becomes the GitHub release notes.
 
 ## Unreleased
 
+### Fixed
+
+- `install.ps1` and `uninstall.ps1` no longer delete files that are not nib's.
+  Before, any folder with a `nib.exe` in it counted as a nib install, so
+  `-InstallDir C:\tools` emptied that folder on upgrade and uninstall deleted it.
+  The installer now records what it copied in `.nib-install`, and both scripts
+  remove only those files. A folder that holds other files and no record is
+  refused, and nothing in it is touched.
+
 ## 0.8.0 (2026-11-22)
 
 ### Added

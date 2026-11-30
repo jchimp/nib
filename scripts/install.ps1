@@ -20,7 +20,8 @@
 
 .PARAMETER InstallDir
     Where nib is installed. The folder must be empty, missing, or an earlier
-    nib install: everything in it is replaced.
+    nib install. On upgrade only the files nib installed (listed in
+    .nib-install) are replaced; other files in the folder are kept.
 
 .PARAMETER NoPath
     Install, but leave PATH untouched.
@@ -61,6 +62,14 @@ $ErrorActionPreference = 'Stop'
 $AppName      = 'nib'
 $ExeName      = 'nib.exe'
 $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\nib'
+
+# The list of names this script copied into the install folder. Upgrade and
+# uninstall delete only what it lists, so files that are not nib's survive.
+$ManifestName = '.nib-install'
+
+# What a 0.7.x (nib.exe alone) or 0.8.0 install held. Those wrote no manifest,
+# so a folder without one counts as nib's only if it holds nothing else.
+$LegacyNames = @('nib.exe', 'README.md', 'LICENSE', 'CHANGELOG.md', 'uninstall.ps1')
 
 function Write-Step { param([string]$Message) Write-Host "==> $Message" -ForegroundColor Cyan }
 function Write-Note { param([string]$Message) Write-Host "    $Message" -ForegroundColor DarkGray }
@@ -197,6 +206,38 @@ function Add-ToUserPath {
     }
 }
 
+# --- ownership -------------------------------------------------------------
+#
+# The same code lives in uninstall.ps1. Fix both.
+#
+# "The folder has a nib.exe in it" is not proof the folder is nib's: a folder of
+# loose tools (C:\tools with nib.exe, rg.exe, jq.exe) passes that test, and the
+# old guard then emptied it on upgrade and deleted it on uninstall.
+
+# The entry names nib owns in $Dir, or $null when the folder holds something
+# nib did not put there and has no manifest to say what is whose. A manifest
+# line with a path separator, '.' or '..' is dropped, so an edited manifest
+# cannot reach outside the folder.
+function Get-OwnedNames {
+    param([Parameter(Mandatory)][string] $Dir)
+
+    $manifest = Join-Path $Dir $ManifestName
+    if (Test-Path -LiteralPath $manifest) {
+        $names = @(Get-Content -LiteralPath $manifest | Where-Object {
+                $_ -and $_ -notmatch '[\\/:]' -and $_ -ne '.' -and $_ -ne '..'
+            })
+        return , @($names + $ManifestName)
+    }
+
+    $present = @(Get-ChildItem -LiteralPath $Dir -Force | ForEach-Object { $_.Name })
+    foreach ($name in $present) {
+        if ($LegacyNames -notcontains $name) { return $null }
+    }
+    # The comma keeps an empty folder an empty array; without it PowerShell
+    # unrolls @() to $null, which means "not ours".
+    return , $present
+}
+
 # --- checks ----------------------------------------------------------------
 
 # $PSScriptRoot in the body, not in a param default: it is not reliably set
@@ -213,13 +254,24 @@ if (-not (Test-Path -LiteralPath $sourceExe)) {
 if ($sourceDir -ieq $InstallDir) {
     throw "install.ps1 is running from the install folder itself ($InstallDir). Run it from the unzipped release folder."
 }
-# The install folder is wiped before the copy, so refuse anything that is not
-# clearly ours. An empty or missing folder is fine. A 0.7.x install held only
-# nib.exe, so it passes and is upgraded.
-if ((Test-Path -LiteralPath $InstallDir) -and
-    (@(Get-ChildItem -LiteralPath $InstallDir -Force).Count -gt 0) -and
-    -not (Test-Path -LiteralPath $targetExe)) {
-    throw "$InstallDir has files but no $ExeName, so it is not a nib install. Pick an empty folder with -InstallDir."
+# nib's previous files are removed before the copy, so the folder must say which
+# files are nib's: a manifest, or nothing but names an older nib installed. An
+# empty or missing folder is fine.
+$payload = @(Get-ChildItem -LiteralPath $sourceDir -Force | Where-Object { $_.Name -ne 'install.ps1' })
+$owned   = @()
+if (Test-Path -LiteralPath $InstallDir) {
+    $owned = Get-OwnedNames -Dir $InstallDir
+    if ($null -eq $owned) {
+        throw "$InstallDir holds files nib did not install, so nothing in it will be touched. Pick an empty folder with -InstallDir."
+    }
+    # A file someone else added beside a manifest-tracked install is kept, but
+    # not if the new release would copy over it.
+    foreach ($item in $payload) {
+        $clash = Join-Path $InstallDir $item.Name
+        if ((Test-Path -LiteralPath $clash) -and ($owned -notcontains $item.Name)) {
+            throw "$clash is not nib's and the release would overwrite it. Move it, then run install.ps1 again."
+        }
+    }
 }
 
 $version  = ([System.Diagnostics.FileVersionInfo]::GetVersionInfo($sourceExe).ProductVersion -split '\+')[0]
@@ -245,11 +297,14 @@ if ($running.Count -gt 0) {
 # --- copy ------------------------------------------------------------------
 
 Write-Step 'Copying files'
-$payload = @(Get-ChildItem -LiteralPath $sourceDir -Force | Where-Object { $_.Name -ne 'install.ps1' })
-if (Test-Path -LiteralPath $InstallDir) {
-    # Clear first so files dropped from a newer release do not linger.
-    Invoke-Change "remove the previous files in $InstallDir" {
-        Get-ChildItem -LiteralPath $InstallDir -Force | Remove-Item -Recurse -Force
+if ($owned.Count -gt 0) {
+    # Clear first so files dropped from a newer release do not linger. Only the
+    # names nib owns; anything else in the folder stays.
+    Invoke-Change "remove the previous nib files in $InstallDir ($($owned -join ', '))" {
+        foreach ($name in $owned) {
+            $p = Join-Path $InstallDir $name
+            if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+        }
     }
 }
 Invoke-Change "copy $($payload.Count) item(s) to $InstallDir" {
@@ -259,6 +314,10 @@ Invoke-Change "copy $($payload.Count) item(s) to $InstallDir" {
     # then blocks the unsigned exe on every launch. The user has chosen to
     # install it, so drop the mark on the installed copy only.
     Get-ChildItem -LiteralPath $InstallDir -Recurse -File | Unblock-File
+}
+Invoke-Change "write $ManifestName (the list of files nib installed)" {
+    $manifestPath = Join-Path $InstallDir $ManifestName
+    Set-Content -LiteralPath $manifestPath -Value @($payload | ForEach-Object { $_.Name }) -Encoding Ascii
 }
 
 # --- PATH ------------------------------------------------------------------
