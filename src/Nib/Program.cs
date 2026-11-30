@@ -337,7 +337,6 @@ internal sealed class Editor
 
     public void Run()
     {
-        _host.ShowCursor();
         Draw();
 
         while (true)
@@ -473,8 +472,17 @@ internal sealed class Editor
         _highlighter.Pump();
         _highlighter.TokenizeWindow(_viewport.FirstLine, _view.TextRows);
         _view.Render();
+        Present();
+    }
+
+    // Write the frame the view just built: the Screen diff, then the cursor, inside
+    // one synchronized-output bracket and one flush.
+    private void Present()
+    {
+        _host.BeginFrame();
         _screen.Render(_host.Out);
         _host.Out.MoveTo(_view.CursorY + 1, _view.CursorX + 1);
+        _host.EndFrame(_view.CursorVisible);
         _host.Out.Flush();
     }
 
@@ -929,9 +937,7 @@ internal sealed class Editor
         while (true)
         {
             _view.RenderOverlay(HelpScreen.Title, HelpScreen.Lines, HelpScreen.Footer);
-            _screen.Render(_host.Out);
-            _host.Out.MoveTo(_view.CursorY + 1, _view.CursorX + 1);
-            _host.Out.Flush();
+            Present();
 
             _modalBatch.Clear();
             if (_reader.ReadBatch(_modalBatch) == 0) continue;
