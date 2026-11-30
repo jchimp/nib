@@ -20,14 +20,15 @@ public sealed class InputReader
     /// Blocks until at least one event is available, then drains everything
     /// currently queued into <paramref name="into"/>. Returns the number added,
     /// which can be zero if the batch was entirely modifier keys or key-up
-    /// records.
+    /// records. Throws <see cref="ConsoleLostException"/> when the read itself
+    /// fails, so zero always means "read fine, nothing to act on".
     /// </summary>
     public int ReadBatch(List<InputEvent> into)
     {
         if (!NativeMethods.ReadConsoleInputW(
                 _host.InputHandle, _records, (uint)_records.Length, out uint count))
         {
-            return 0;
+            throw new ConsoleLostException(System.Runtime.InteropServices.Marshal.GetLastWin32Error());
         }
 
         // One native read can return many records; translate each into at most

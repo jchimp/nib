@@ -171,6 +171,23 @@ public sealed class ConsoleHost : IDisposable
         return host;
     }
 
+    /// <summary>
+    /// Called when the console is closing under the editor (window closed, logoff,
+    /// shutdown). The editor sets it to write a rescue copy of unsaved text; this
+    /// layer only knows that something should run, not what. Static for the same
+    /// reason as the control handler: the handler is static and outlives any one
+    /// call frame.
+    /// </summary>
+    public static Action? Closing { get; set; }
+
+    // Never lets a failure escape into the control handler: a throw there takes the
+    // process down before Restore() runs.
+    private static void RunClosing()
+    {
+        try { Closing?.Invoke(); }
+        catch { /* best effort; the terminal still has to be put back */ }
+    }
+
     // internal rather than private so the dispatch table can be asserted without a
     // console. Safe to call with no host acquired: Restore is null-guarded.
     internal static bool OnConsoleCtrl(uint ctrlType)
@@ -191,12 +208,21 @@ public sealed class ConsoleHost : IDisposable
             case NativeMethods.CTRL_C_EVENT:
                 return true;
 
+            // The window is closing or Windows is going down: the process dies once
+            // this returns, so this is the last chance to keep unsaved text. Runs on
+            // the handler thread while the loop is (almost always) blocked in a read.
             case NativeMethods.CTRL_CLOSE_EVENT:
             case NativeMethods.CTRL_LOGOFF_EVENT:
             case NativeMethods.CTRL_SHUTDOWN_EVENT:
-            case NativeMethods.CTRL_BREAK_EVENT:
+                RunClosing();
                 s_current?.Restore();
                 return false; // let the default handler continue tearing us down
+
+            // Not rescued: Ctrl+Break is the deliberate way out, and a .save file
+            // nobody asked for on every abort would be litter.
+            case NativeMethods.CTRL_BREAK_EVENT:
+                s_current?.Restore();
+                return false;
             default:
                 return false;
         }

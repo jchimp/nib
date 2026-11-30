@@ -36,4 +36,50 @@ public class ConsoleCtrlHandlerTests
     [InlineData(CtrlShutdown)]
     public void Every_other_event_still_tears_the_process_down(uint ctrlType) =>
         Assert.False(ConsoleHost.OnConsoleCtrl(ctrlType));
+
+    // ConsoleHost.Closing is static, so every test that sets it lives in this class
+    // (xunit runs one class's tests one at a time) and clears it in finally.
+
+    /// <summary>The window going away is the last chance to keep unsaved text.</summary>
+    [Theory]
+    [InlineData(CtrlClose)]
+    [InlineData(CtrlLogoff)]
+    [InlineData(CtrlShutdown)]
+    public void Closing_events_run_the_rescue(uint ctrlType)
+    {
+        int calls = 0;
+        ConsoleHost.Closing = () => calls++;
+        try
+        {
+            ConsoleHost.OnConsoleCtrl(ctrlType);
+            Assert.Equal(1, calls);
+        }
+        finally { ConsoleHost.Closing = null; }
+    }
+
+    /// <summary>Ctrl+Break is a deliberate abort; it leaves no .save file behind.</summary>
+    [Fact]
+    public void Ctrl_Break_does_not_run_the_rescue()
+    {
+        int calls = 0;
+        ConsoleHost.Closing = () => calls++;
+        try
+        {
+            ConsoleHost.OnConsoleCtrl(CtrlBreak);
+            Assert.Equal(0, calls);
+        }
+        finally { ConsoleHost.Closing = null; }
+    }
+
+    /// <summary>A throw inside the handler would kill the process before Restore runs.</summary>
+    [Fact]
+    public void A_failing_rescue_does_not_escape_the_handler()
+    {
+        ConsoleHost.Closing = () => throw new IOException("disk full");
+        try
+        {
+            Assert.False(ConsoleHost.OnConsoleCtrl(CtrlClose));
+        }
+        finally { ConsoleHost.Closing = null; }
+    }
 }

@@ -6,7 +6,18 @@ release, and its text becomes the GitHub release notes.
 
 ## Unreleased
 
+### Added
+
+- If the console goes away while a file has unsaved changes (the window or tab
+  is closed, logoff, shutdown), nib writes the text to `<file>.save` beside the
+  file, or `nib.save` in the current folder for an unnamed buffer, as nano
+  does. It never overwrites the file itself or an earlier `.save`; it uses
+  `.save.1`, `.save.2` and so on instead. Ctrl+Break still exits without one.
+
 ### Changed
+
+- Saving now waits for the data to reach the disk before it replaces the file,
+  so a power cut during a save cannot leave a truncated file.
 
 - `^S` asks before it overwrites a file that changed on disk after nib opened
   it (a sync client, a script or another editor wrote it). Answer N to keep
@@ -15,6 +26,9 @@ release, and its text becomes the GitHub release notes.
 
 ### Fixed
 
+- Up on the first line and Down on the last line no longer make the cursor
+  forget its column. Up on line 1, then Down, now comes back to where you were.
+- nib no longer spins at full CPU if its console stops working under it.
 - `install.ps1` and `uninstall.ps1` no longer delete files that are not nib's.
   Before, any folder with a `nib.exe` in it counted as a nib install, so
   `-InstallDir C:\tools` emptied that folder on upgrade and uninstall deleted it.
