@@ -379,6 +379,12 @@ That budget is the whole per-keystroke cost: repairing an edit converges in a li
 or two, and everything else in the frame goes to lookahead. Raise it and the
 ROADMAP's 5 ms edit budget goes with it.
 
+**The window walk itself is unbudgeted, knowingly.** A first far jump (Ctrl+End on an
+untouched file) tokenizes everything between the frontier and the window in one
+frame: ~60 ms at 6k lines, ~300 ms at 20k. Measured and deferred 2026-11-29; the
+open item in `docs/PROGRESS.md` says why a plain budget there is the wrong fix (the
+loop only redraws on input) and what the right one needs.
+
 ### Grammars
 
 21 files, ~1.2 MB raw, ~134 KB gzipped, embedded as resources. Sources and scope
