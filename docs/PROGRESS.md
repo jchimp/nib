@@ -47,7 +47,7 @@ are checked so the list stays a record of the whole pass rather than only what i
 - [x] **M-6** `FileIo.Save` does not flush to disk before `File.Replace`, so the "never a truncated config" comment overstates the guarantee
 - [x] **M-4** `ReadBatch` returns 0 both for "nothing decoded" and for a failed `ReadConsoleInputW`, so a dead console handle busy-spins the loop instead of blocking
 - [x] **M-7** Extract `Editor` from the 863-line `Program.cs` and get `DoReplace`'s walk under test (2026-11-29)
-- [ ] **M-1** The unbudgeted `Walk(windowEnd, null)`: a far jump tokenizes every line between the frontier and the window in one frame. Measure first
+- [ ] **M-1** The unbudgeted `Walk(windowEnd, null)`: a far jump tokenizes every line between the frontier and the window in one frame. Measured 2026-11-29 (below): ~60 ms at 6k lines, ~300 ms at 18-20k. Fix or close is an open decision
 - [x] **L-2** `Cursor.Up()` at row 0 and `Down()` at the last row reset the desired column the class exists to preserve
 - [x] **L-3** A line clipped at the right edge loses its trailing selection cell. *Not a bug* (2026-11-29): the
       skipped cell would land at `sx >= width`, the same test that stops it being drawn, so it is never visible
@@ -66,6 +66,25 @@ carried over from August are tracked above, not repeated here:
       home NAS
 
 ## Progress Log
+
+### 2026-11-29 (far-jump measurement, timing tests run alone)
+
+- Far jump, first time into a region (Ctrl+End from the top, nothing tokenized below the window), on the
+  workstation, three runs each:
+
+  | File | Lines | Jump to end |
+  |---|---|---|
+  | `HighlightBudgetTests` synthetic YAML | 20,000 | 274 ms |
+  | TSX grammar JSON, x3 | 18,004 | 280-377 ms |
+  | TSX grammar JSON | 6,001 | ~61 ms |
+
+  Linear in the distance, about 15 ms per 1,000 lines. Paid once per region: the cache keeps the states, so
+  a second jump there is a window's worth. Invisible on the few-hundred-line configs nib is for.
+- The fix, if wanted, is not a budget on `Walk(windowEnd, null)` alone: the loop only draws when input
+  arrives, so a budgeted window would stay uncoloured until the next key. It needs `InputReader` to wait
+  with a timeout while the highlighter has work, so idle frames keep colouring.
+- `HighlightBudgetTests` now runs in a non-parallel `Timing` collection. The edit test takes ~2.1 ms alone
+  (five runs) against its 5 ms limit; its one failure was under load from the parallel suite.
 
 ### 2026-11-29 (command-line errors)
 

@@ -13,7 +13,13 @@ namespace Nib.Tests;
 /// catch a regression that changes the *order* of the cost — a convergence check
 /// that stops working, a cache thrown away on every edit — not to police a few
 /// hundred microseconds on a busy machine.
+///
+/// They run alone, outside xunit's parallel pool. The edit test measures about 2 ms
+/// against its 5 ms limit by itself, and failed once at over 5 ms while the other
+/// ~440 tests competed for the CPU. A wall-clock limit is only a limit on the code
+/// when nothing else is running.
 /// </summary>
+[Collection(TimingCollection.Name)]
 public class HighlightBudgetTests
 {
     private const int Lines = 20_000;
@@ -106,4 +112,11 @@ public class HighlightBudgetTests
         Assert.NotNull(highlighter.Spans(Lines - 1));
         Assert.True(clock.Elapsed.TotalSeconds < 5, $"took {clock.Elapsed.TotalSeconds:N1} s");
     }
+}
+
+/// <summary>Tests in this collection never run alongside any other test.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class TimingCollection
+{
+    public const string Name = "Timing";
 }
