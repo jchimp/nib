@@ -17,7 +17,7 @@ TextMate syntax highlighting from vendored VS Code grammars.
 The shape is a **layered core with a single loop on top**. A console-free editing
 core (`Model/`) sits at the bottom next to a model-free terminal layer
 (`Terminal/`); `Highlight/`, `Ui/`, and `Commands/` bridge them; and one class —
-`Editor` in [Program.cs](src/Nib/Program.cs) — owns the read-input → mutate →
+`Editor` ([Editor.cs](src/Nib/Editor.cs) and its three partial files) — owns the read-input → mutate →
 repaint cycle that drives everything. There is no dependency-injection container,
 no event bus, and exactly one domain event in the whole program.
 
@@ -538,9 +538,12 @@ Read these five, in this order — they unlock the rest:
 1. **[CLAUDE.md](CLAUDE.md)** — not code, but the Win32 and TextMateSharp landmines
    are written down there precisely so they cost their diagnosis time once. Several
    things in `Terminal/` look removable until you've read it.
-2. **[src/Nib/Program.cs](src/Nib/Program.cs)** — `Main` plus the whole `Editor`
-   class. 354 lines, and it is the entire control flow of the program. Everything
-   else is called from `Run()` or `Draw()`.
+2. **[src/Nib/Editor.cs](src/Nib/Editor.cs)** — the `Editor` loop: `Run()`, `Draw()`,
+   `Present()`. It is the entire control flow of the program; everything else is
+   called from those. `Editor.Files.cs`, `Editor.Search.cs` and `Editor.Modals.cs`
+   hold the save, search and modal-input halves of the same class.
+   [Program.cs](src/Nib/Program.cs) is only `Main`, help and version;
+   [CommandLine.cs](src/Nib/CommandLine.cs) parses `args`.
 3. **[src/Nib/Model/TextBuffer.cs](src/Nib/Model/TextBuffer.cs)** — the data
    structure and the three range verbs. Read `GetRange`/`DeleteRange`/
    `InsertMultiline` together; the byte-preservation guarantee lives in how they
