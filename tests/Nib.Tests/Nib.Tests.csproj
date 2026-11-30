@@ -16,10 +16,6 @@
          "reference to an executable" nudge — the tests need its types, not a
          second entry point. -->
     <NoWarn>$(NoWarn);NETSDK1150</NoWarn>
-
-    <!-- Exact versions plus a committed packages.lock.json: the release gate runs
-         this suite, so its own dependencies must not drift between clones. -->
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>
