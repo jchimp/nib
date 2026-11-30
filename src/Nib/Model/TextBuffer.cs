@@ -22,6 +22,14 @@ public sealed class TextBuffer
     /// <summary>Full path last loaded from or saved to; null for a new buffer.</summary>
     public string? Path { get; set; }
 
+    /// <summary>
+    /// Last-write time (UTC) of the file at <see cref="Path"/> when nib last read or
+    /// wrote it. Null when there was no file there then: a new buffer, or
+    /// <c>nib newfile.conf</c>. <see cref="FileIo.ChangedOnDisk"/> compares against it
+    /// so a save does not silently overwrite what something else wrote meanwhile.
+    /// </summary>
+    public DateTime? DiskWriteTimeUtc { get; set; }
+
     public bool IsModified { get; private set; }
 
     /// <summary>
