@@ -110,6 +110,48 @@ public class GrammarStoreTests
         Assert.NotEmpty(result.Tokens);
     }
 
+    /// <summary>
+    /// A key on a line of its own after <c>---</c> or after a <c>key:</c> with no
+    /// value is a key. Without RawGrammarFixup's negated-union rewrite, Onigwrap's
+    /// Oniguruma lets a plain scalar open on the bare newline that ends those lines,
+    /// and every line after it tokenizes as one string with each <c>:</c> invalid.
+    /// </summary>
+    [Theory]
+    [InlineData("---", "name: hedgerow", "name")]
+    [InlineData("services:", "  web: x", "web")]
+    [InlineData("services:", "  web:", "web")]
+    public void Yaml_key_on_the_next_line_is_a_key(string first, string second, string key)
+    {
+        (_, Registry registry) = Setup();
+        IGrammar grammar = registry.LoadGrammar("source.yaml")!;
+
+        ITokenizeLineResult line1 = grammar.TokenizeLine(first, null, Timeout);
+        ITokenizeLineResult line2 = grammar.TokenizeLine(second, line1.RuleStack, Timeout);
+
+        int at = second.IndexOf(key, StringComparison.Ordinal);
+        IToken token = line2.Tokens.Single(t => t.StartIndex <= at && at < t.EndIndex);
+        Assert.Contains("entity.name.tag.yaml", token.Scopes);
+        Assert.DoesNotContain(line2.Tokens, t => t.Scopes.Any(s => s.StartsWith("invalid", StringComparison.Ordinal)));
+    }
+
+    /// <summary>A whole well-formed file, nested maps and all, has nothing flagged invalid.</summary>
+    [Fact]
+    public void Yaml_fixture_has_no_invalid_tokens()
+    {
+        (_, Registry registry) = Setup();
+        IGrammar grammar = registry.LoadGrammar("source.yaml")!;
+
+        IStateStack? state = null;
+        foreach (string line in File.ReadAllLines(HighlightFixtureTests.FixturePath("sample.yaml")))
+        {
+            ITokenizeLineResult result = grammar.TokenizeLine(line, state, Timeout);
+            state = result.RuleStack;
+            IToken? bad = result.Tokens.FirstOrDefault(
+                t => t.Scopes.Any(s => s.StartsWith("invalid", StringComparison.Ordinal)));
+            Assert.True(bad is null, $"invalid token in \"{line}\": {(bad is null ? "" : string.Join(' ', bad.Scopes))}");
+        }
+    }
+
     [Fact]
     public void An_unknown_scope_is_null_rather_than_an_exception()
     {

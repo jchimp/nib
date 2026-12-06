@@ -417,7 +417,7 @@ the first try, which is not the norm for this set.
 
 ### TextMateSharp landmines
 
-Three things that each looked like a different bug than they were. All three are
+Four things that each looked like a different bug than they were. All four are
 covered by `GrammarStoreTests`, which loads every grammar *and makes it tokenize* —
 rule compilation is lazy, so loading alone proves nothing.
 
@@ -450,6 +450,17 @@ enter/anchor positions, which legitimately differ between equivalent states.
 
 Given YAML is most of what this editor is for, do not "simplify" that back to
 `Equals`.
+
+**Onigwrap's Oniguruma gets `[A[^B]]` wrong.** A union with a nested negated
+class matches nearly anything once the negated part holds a property or a range
+past ASCII: `[\x{85}[^\p{Cntrl}]]` matches `\n`. `[x[^\n]]` and the `&&[^...]`
+intersections are fine, so it hides. YAML 1.2 starts a plain scalar with exactly
+that class, so the scalar opened on the bare newline after `---` or `key:` and its
+`while` ate every line below as one string, each `:` flagged invalid. It looked
+like a theme bug (orange keys, red colons). `RawGrammarFixup` rewrites the class to
+`(?:[A]|[^B])` on load. TextMateSharp 1.0.70 has the same bug; 2.x and 3.x change
+the API `StateEquivalence` uses, so an upgrade is its own job. When one lands, drop
+the rewrite and see whether the `Yaml_*` tests still pass.
 
 ### Native dependency
 
@@ -708,7 +719,7 @@ newest section matches the csproj `<Version>`.
   on a real console; the foundation is cleared for phase 2.
 - **Phases 2–5 implemented and unit-tested.** Phase 5 landed 2026-07-27; daily use
   since has discharged most of the interactive acceptance for phases 3–5.
-- **Phase 6 in progress (454 tests, CI on every push and PR).** 6a (keymap/startup papercuts, TypeScript),
+- **Phase 6 in progress (458 tests, CI on every push and PR).** 6a (keymap/startup papercuts, TypeScript),
   6b (config.toml) and 6c (search, replace, `^H` help screen, `^W` counts) all
   landed 2026-08-23; 6d (mouse) landed 2026-09-19. All four want a hardware pass.
   See `docs/ROADMAP.md` and `docs/PROGRESS.md`.

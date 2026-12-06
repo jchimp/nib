@@ -6,6 +6,13 @@ release, and its text becomes the GitHub release notes.
 
 ## Unreleased
 
+### Fixed
+
+- YAML highlighting broke after a `---` line or a key with no value on its line
+  (`services:`): every line below it was coloured as one string, keys orange
+  instead of blue and each `:` red. Nested maps, docker-compose files and
+  multi-document files now colour correctly.
+
 ## 0.8.1 (2026-11-29)
 
 ### Added
