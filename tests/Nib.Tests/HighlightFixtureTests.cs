@@ -33,6 +33,8 @@ public class HighlightFixtureTests
         return Path.Combine(dir!.FullName, "tests", "fixtures", "highlight");
     }
 
+    internal static string FixturePath(string name) => Path.Combine(FixtureDir(), name);
+
     public static TheoryData<string> Fixtures =>
     [
         "sample.ini", "sample.toml", "sample.yaml", "sample.json", "sample.xml",

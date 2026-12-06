@@ -7,7 +7,7 @@ and flipped `mouse` back on by default. A second review pass over 0.8.0 (2026-11
 deleting folders it did not own; that, the frame-flicker fix, CI and pinned packages landed 2026-11-29.
 The save-over-a-changed-file check landed the same day. 2026-11-29 also: rescue `.save` on a dying console,
 fsync before replace, the Up/Down column fix, the `Program.cs` split with `ReplaceWalk` under test, and CLI
-errors that exit 2. 454 tests green. All review findings are closed or deferred; what is left is the hardware
+errors that exit 2. 2026-12-05: YAML highlighting fixed for nested maps and `---`. 458 tests green. All review findings are closed or deferred; what is left is the hardware
 passes below.
 
 
@@ -77,6 +77,18 @@ carried over from August are tracked above, not repeated here:
       home NAS
 
 ## Progress Log
+
+### 2026-12-05 (YAML highlighting after `---` and empty-value keys)
+
+- Found while taking the README screenshot: in `demo/demo.yaml` every line after `---` was one plain
+  string, keys orange and colons red. Same after any `key:` with nothing after it, so every nested map.
+- Cause: the Oniguruma in Onigwrap 1.0.6 evaluates `[\x{85}[^\p{Cntrl}]]` as matching `\n`. YAML 1.2's
+  plain-scalar start uses that class (19 times across yaml-1.2 and yaml-embedded), so the scalar opened
+  on the end-of-line. Isolated with direct `OnigScanner` probes; the intersection forms are correct.
+- Fix: `RawGrammarFixup` rewrites `[A[^B]]` to `(?:[A]|[^B])` at load. Vendored `.gz` files untouched.
+  TextMateSharp 1.0.70 has the same bug; 2.x/3.x break `StateEquivalence`, so no upgrade.
+- New `GrammarStoreTests`: a key after `---` and after an empty-value key is `entity.name.tag.yaml`, and
+  `sample.yaml` has no `invalid` token. All four fail without the rewrite. 458 tests green.
 
 ### 2026-11-29 (far-jump measurement, timing tests run alone)
 
