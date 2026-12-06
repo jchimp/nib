@@ -78,6 +78,14 @@ carried over from August are tracked above, not repeated here:
 
 ## Progress Log
 
+### 2026-12-05 (README screenshot)
+
+- The README shows `docs/images/nib-yaml.png`: `nib -l demo/demo.yaml` at 90x30, Dark+. It replaces
+  the `demo.py` shot from #16, which was used only because YAML highlighting was broken until #17.
+- Made without a visible window: nib runs in a hidden ConPTY (`pywinpty`), its output is replayed into
+  `pyte`, and the grid is drawn to PNG in Cascadia Mono. The colours are nib's own output. The capture
+  scripts were not committed; redo it the same way after a visible change.
+
 ### 2026-12-05 (YAML highlighting after `---` and empty-value keys)
 
 - Found while taking the README screenshot: in `demo/demo.yaml` every line after `---` was one plain

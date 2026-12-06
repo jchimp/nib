@@ -11,9 +11,9 @@ ceremony.
 It is deliberately not an IDE: no LSP, no completion, no project tree, no plugins,
 no multiple buffers.
 
-![nib editing a Python file with the dark-plus theme and line numbers on](docs/images/nib-python.png)
+![nib editing a docker-compose YAML file with the dark-plus theme and line numbers on](docs/images/nib-yaml.png)
 
-*`nib -l demo/demo.py`: title row, line-number gutter, VS Code Dark+ colours, and
+*`nib -l demo/demo.yaml`: title row, line-number gutter, VS Code Dark+ colours, and
 the two-row key bar. More sample files are in [`demo/`](demo/).*
 
 ## Install
