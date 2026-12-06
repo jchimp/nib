@@ -11,9 +11,15 @@ ceremony.
 It is deliberately not an IDE: no LSP, no completion, no project tree, no plugins,
 no multiple buffers.
 
+![nib editing a Python file with the dark-plus theme and line numbers on](docs/images/nib-python.png)
+
+*`nib -l demo/demo.py`: title row, line-number gutter, VS Code Dark+ colours, and
+the two-row key bar. More sample files are in [`demo/`](demo/).*
+
 ## Install
 
-Download `nib-<version>.zip` from the release, extract it, and run:
+Download `nib-<version>.zip` from the
+[latest release](https://github.com/jchimp/nib/releases/latest), extract it, and run:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
@@ -119,13 +125,13 @@ shebang.
 
 ## Building from source
 
-See [BUILD.md](BUILD.md). Requires the .NET 10 SDK and Windows.
+See [docs/BUILD.md](docs/BUILD.md). Requires the .NET 10 SDK and Windows.
 
 ## Docs
 
-- [BUILD.md](BUILD.md) — building, testing, releasing
-- [ARCHITECTURE.md](ARCHITECTURE.md) — how it's put together
-- [ROADMAP.md](ROADMAP.md) — phases and what's left
+- [BUILD.md](docs/BUILD.md) — building, testing, releasing
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md) — how it's put together
+- [ROADMAP.md](docs/ROADMAP.md) — phases and what's left
 - [CLAUDE.md](CLAUDE.md) — design decisions and the Win32 landmines behind them
 
 ## License
