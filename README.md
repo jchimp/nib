@@ -1,14 +1,10 @@
 # nib
 
-A nano-style console text editor for Windows. Single binary, TextMate syntax
-highlighting, CUA clipboard bindings over nano muscle memory.
+A nano-style console text editor for Windows. Single binary, TextMate syntax highlighting.
 
-Notepad is worse than nothing, and `notepad.exe` breaks flow by leaving the
-terminal. nano over WSL doesn't see Windows paths cleanly. nib is a fast, colored,
-console-native editor for config files that opens immediately and closes without
-ceremony.
+nib is a fast, colored, console-native editor for config files that opens immediately, has easy copy and paste and mouse support.
 
-It is deliberately not an IDE: no LSP, no completion, no project tree, no plugins,
+It is deliberately not an IDE: no completion, no project tree, no plugins,
 no multiple buffers.
 
 ![nib editing a docker-compose YAML file with the dark-plus theme and line numbers on](docs/images/nib-yaml.png)
